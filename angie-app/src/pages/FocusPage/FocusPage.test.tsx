@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FocusPage from '@/pages/FocusPage/FocusPage';
 import { TEST_USER, renderPage, seedData } from '@/test/render';
 import { loadData } from '@/store/storage';
-import type { IFocusTask } from '@/lib/types';
+import type { IFocusTask, IPomodoroRecord } from '@/lib/types';
 
 function task(p: Partial<IFocusTask> & { id: string; title: string }): IFocusTask {
   return {
@@ -13,6 +13,19 @@ function task(p: Partial<IFocusTask> & { id: string; title: string }): IFocusTas
     completedAt: null,
     ...p,
   };
+}
+
+function record(p: Partial<IPomodoroRecord> & { id: string; completedAt: string }): IPomodoroRecord {
+  return { taskId: null, taskTitle: '自由专注', minutes: 25, ...p };
+}
+
+/** 本地日期字符串，n 天前 / 后 */
+function dayKey(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`;
 }
 
 async function tick(ms: number) {
@@ -160,5 +173,107 @@ describe('P10 陪伴学习 · 番茄计时', () => {
     expect(screen.getByLabelText('专注分钟')).toHaveValue('40');
     expect(screen.getByLabelText('长休息分钟')).toHaveValue('20');
     expect(screen.getByTestId('focus-time')).toHaveTextContent('40:00');
+  });
+});
+
+describe('P10 陪伴学习 · 小新陪伴', () => {
+  const section = () => screen.getByLabelText('蜡笔小新陪伴');
+
+  it('待机时打招呼，开始后进入专注态，暂停后进入暂停态', async () => {
+    renderPage(<FocusPage />);
+
+    expect(section()).toHaveAttribute('data-state', 'idle');
+    expect(screen.getByTestId('shinchan-state')).toHaveTextContent('待机');
+    expect(screen.getByTestId('shinchan-bubble')).toHaveTextContent('野原新之助');
+
+    fireEvent.click(screen.getByRole('button', { name: '开始' }));
+    await tick(1000);
+    expect(section()).toHaveAttribute('data-state', 'focusing');
+    expect(screen.getByTestId('shinchan-state')).toHaveTextContent('专注中');
+
+    fireEvent.click(screen.getByRole('button', { name: '暂停' }));
+    await tick(1000);
+    expect(section()).toHaveAttribute('data-state', 'paused');
+    expect(screen.getByTestId('shinchan-state')).toHaveTextContent('暂停');
+  });
+
+  it('专注时切走标签页，小新会喊你回来', async () => {
+    renderPage(<FocusPage />);
+    fireEvent.click(screen.getByRole('button', { name: '开始' }));
+    await tick(1000);
+
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(400);
+    expect(screen.getByTestId('shinchan-bubble')).toHaveTextContent('想偷偷摸鱼吗？快回来！');
+
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(400);
+    expect(screen.getByTestId('shinchan-bubble')).not.toHaveTextContent('想偷偷摸鱼吗');
+  });
+
+  it('完成番茄后庆祝 5 秒，然后切到休息态', async () => {
+    seedData({ settings: { focus: { focus: 1, short: 1, long: 1 } } });
+    renderPage(<FocusPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: '开始' }));
+    await tick(60_000);
+    expect(section()).toHaveAttribute('data-state', 'celebrate');
+    expect(screen.getByTestId('shinchan-state')).toHaveTextContent('完成番茄');
+
+    await tick(6000);
+    expect(section()).toHaveAttribute('data-state', 'breaking');
+    expect(screen.getByTestId('shinchan-state')).toHaveTextContent('休息中');
+  });
+});
+
+describe('P10 陪伴学习 · 专注统计', () => {
+  const card = (label: string) =>
+    document.querySelector(`[data-stat="${label}"]`) as HTMLElement | null;
+
+  it('今日番茄 / 今日专注 / 累计专注 / 连续打卡 都按记录算', () => {
+    seedData({
+      pomodoroRecords: [
+        record({ id: 'r1', completedAt: `${dayKey()}T09:00:00`, minutes: 25 }),
+        record({ id: 'r2', completedAt: `${dayKey()}T11:30:00`, minutes: 25 }),
+        record({ id: 'r3', completedAt: `${dayKey(-1)}T20:00:00`, minutes: 25 }),
+        record({ id: 'r4', completedAt: `${dayKey(-3)}T20:00:00`, minutes: 25 }),
+      ],
+    });
+    renderPage(<FocusPage />);
+
+    expect(card('今日番茄')).toHaveTextContent('2 个');
+    expect(card('今日专注')).toHaveTextContent('50 分钟');
+    expect(card('累计专注')).toHaveTextContent('1 小时 40 分');
+    expect(card('累计专注')).toHaveTextContent('共 4 个番茄');
+    // 今天 + 昨天连上，前天断了
+    expect(card('连续打卡')).toHaveTextContent('2 天');
+    const inMonth = [dayKey(0), dayKey(-1), dayKey(-3)].filter((d) =>
+      d.startsWith(dayKey(0).slice(0, 7)),
+    ).length;
+    expect(screen.getByText(new RegExp(`本月打卡 ${inMonth} 天`))).toBeInTheDocument();
+  });
+
+  it('打卡日历只给有记录的日期上色', () => {
+    seedData({
+      pomodoroRecords: [
+        record({ id: 'r1', completedAt: `${dayKey()}T09:00:00` }),
+        record({ id: 'r2', completedAt: `${dayKey(-1)}T09:00:00` }),
+      ],
+    });
+    renderPage(<FocusPage />);
+
+    expect(document.querySelectorAll('.shin-done')).toHaveLength(2);
+  });
+
+  it('没有记录时全是 0，连续天数也不乱算', () => {
+    renderPage(<FocusPage />);
+
+    expect(card('今日番茄')).toHaveTextContent('0 个');
+    expect(card('今日专注')).toHaveTextContent('0 分钟');
+    expect(card('累计专注')).toHaveTextContent('0 分钟');
+    expect(card('连续打卡')).toHaveTextContent('0 天');
+    expect(document.querySelectorAll('.shin-done')).toHaveLength(0);
   });
 });

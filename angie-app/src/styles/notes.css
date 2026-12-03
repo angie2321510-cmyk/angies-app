@@ -447,3 +447,41 @@ main[data-split='true'] {
 .shadow {
   box-shadow: var(--notes-shadow) !important;
 }
+
+/* ---------- 专注统计 · 打卡日历 ---------- */
+.shin-cal {
+  --cell-size: 2rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--notes-text);
+}
+
+.shin-cal .rdp-caption_label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--notes-text);
+}
+
+.shin-cal .rdp-weekday {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--notes-text-2);
+}
+
+/* 有记录的日期：蓝底蓝字（modifier 加在格子上或按钮上都命中） */
+.shin-cal .shin-done,
+.shin-cal .shin-done > button,
+.shin-cal button.shin-done {
+  background: var(--notes-blue-bg) !important;
+  color: var(--notes-blue) !important;
+  border-radius: 7px;
+  font-weight: 600;
+}
+
+.shin-cal .rdp-today:not(.shin-done) > button {
+  color: var(--notes-blue);
+  font-weight: 600;
+}
+

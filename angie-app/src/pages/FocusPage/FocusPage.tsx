@@ -7,12 +7,16 @@ import { DEFAULT_POMODORO } from '@/lib/types';
 import type { PomodoroDurations } from '@/lib/types';
 import PageHeader from '@/components/common/PageHeader';
 import SectionCard from '@/components/common/SectionCard';
+import StatCard from '@/components/common/StatCard';
 import EmptyState from '@/components/common/EmptyState';
 import ThreePane from '@/components/shell/ThreePane';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Calendar } from '@/components/ui/calendar';
 import TimerRing from '@/pages/FocusPage/components/TimerRing';
 import FocusTaskRow from '@/pages/FocusPage/components/FocusTaskRow';
+import ShinchanCompanion from '@/pages/FocusPage/components/ShinchanCompanion';
+import type { ShinchanState } from '@/pages/FocusPage/components/shinchan-assets';
 import { cn } from '@/lib/utils';
 
 type Mode = 'focus' | 'short' | 'long';
@@ -53,6 +57,33 @@ function fmtTime(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** 分钟 → “1 小时 20 分” */
+function fmtMinutes(minutes: number): string {
+  if (minutes <= 0) return '0 分钟';
+  if (minutes < 60) return `${minutes} 分钟`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} 小时` : `${h} 小时 ${m} 分`;
+}
+
+function dateKey(d: Date): string {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+/** 连续打卡天数：今天还没打就从昨天往回数，断了就停 */
+function countStreak(days: Set<string>, today: string): number {
+  const cursor = new Date(`${today}T00:00:00`);
+  if (!days.has(dateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (days.has(dateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
 export default function FocusPage() {
   const { data, today, commit } = useAppData();
 
@@ -66,6 +97,9 @@ export default function FocusPage() {
   const [cycle, setCycle] = useState(0);
   const [activeId, setActiveId] = useState<string | null>(null);
   const settledRef = useRef(false);
+  /** 每完成一个番茄 +1；0 表示不在庆祝，5 秒后自动归零 */
+  const [celebrateKey, setCelebrateKey] = useState(0);
+  const celebrateTimer = useRef<number | null>(null);
 
   const [draftFocus, setDraftFocus] = useState(String(durations.focus));
   const [draftShort, setDraftShort] = useState(String(durations.short));
@@ -79,6 +113,38 @@ export default function FocusPage() {
 
   const todayRecords = data.pomodoroRecords.filter((r) => r.completedAt.slice(0, 10) === today);
   const todayMinutes = todayRecords.reduce((acc, r) => acc + r.minutes, 0);
+
+  const stats = useMemo(() => {
+    const records = data.pomodoroRecords;
+    const days = new Set(records.map((r) => r.completedAt.slice(0, 10)));
+    const monthPrefix = today.slice(0, 7);
+    return {
+      totalCount: records.length,
+      totalMinutes: records.reduce((acc, r) => acc + r.minutes, 0),
+      streak: countStreak(days, today),
+      monthDays: [...days].filter((d) => d.startsWith(monthPrefix)).length,
+      doneDates: [...days].map((d) => new Date(`${d}T00:00:00`)).filter((d) => !Number.isNaN(d.getTime())),
+    };
+  }, [data.pomodoroRecords, today]);
+
+  /** 小新的状态：庆祝优先，其次看计时器在哪个阶段 */
+  const shinchanState: ShinchanState =
+    celebrateKey > 0
+      ? 'celebrate'
+      : mode !== 'focus'
+        ? 'breaking'
+        : running
+          ? 'focusing'
+          : remaining < total
+            ? 'paused'
+            : 'idle';
+
+  // 庆祝 5 秒后收掉，回到休息态
+  useEffect(() => {
+    return () => {
+      if (celebrateTimer.current !== null) window.clearTimeout(celebrateTimer.current);
+    };
+  }, []);
 
   const countForTask = (taskId: string) =>
     data.pomodoroRecords.filter((r) => r.taskId === taskId).length;
@@ -103,6 +169,10 @@ export default function FocusPage() {
       );
       const done = cycle + 1;
       setCycle(done);
+      // 小新弹跳庆祝 5 秒
+      setCelebrateKey((n) => n + 1);
+      if (celebrateTimer.current !== null) window.clearTimeout(celebrateTimer.current);
+      celebrateTimer.current = window.setTimeout(() => setCelebrateKey(0), 5200);
       const nextMode: Mode = done % 4 === 0 ? 'long' : 'short';
       setMode(nextMode);
       setRemaining(durations[nextMode] * 60);
@@ -305,6 +375,18 @@ export default function FocusPage() {
                   提前结束
                 </Button>
               </div>
+
+              <p className="mt-3 text-[11px] text-[var(--notes-text-2)]">
+                距离长休息还差 {4 - (cycle % 4)} 个番茄（本轮已完成 {cycle % 4} 个）
+              </p>
+
+              <div className="mt-5 w-full max-w-[420px] border-t border-[var(--notes-sep)] pt-4">
+                <ShinchanCompanion
+                  state={shinchanState}
+                  celebrateKey={celebrateKey}
+                  taskTitle={activeTask?.title ?? null}
+                />
+              </div>
             </div>
           </SectionCard>
 
@@ -341,26 +423,6 @@ export default function FocusPage() {
         </div>
 
         <div className="space-y-4">
-          <SectionCard title="今日" bodyClassName="px-4 py-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <p className="text-[11px] text-[var(--notes-text-2)]">完成番茄</p>
-                <p data-stat="今日番茄" className="mt-1 text-[22px] font-semibold tabular-nums">
-                  {todayRecords.length}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[var(--notes-text-2)]">专注分钟</p>
-                <p data-stat="今日专注分钟" className="mt-1 text-[22px] font-semibold tabular-nums">
-                  {todayMinutes}
-                </p>
-              </div>
-            </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-[var(--notes-text-2)]">
-              距离长休息还差 {4 - (cycle % 4)} 个番茄（本轮已完成 {cycle % 4} 个）。
-            </p>
-          </SectionCard>
-
           <SectionCard title="计时设置" hint="自动记住">
             <div className="space-y-2">
               {(
@@ -424,6 +486,52 @@ export default function FocusPage() {
           </SectionCard>
         </div>
       </div>
+
+      <SectionCard title="专注统计" hint="只有完整番茄才计入" className="mt-4">
+        <div className="grid grid-cols-2 gap-2">
+          <StatCard label="今日番茄" value={`${todayRecords.length} 个`} hint="完整走完才算" />
+          <StatCard label="今日专注" value={fmtMinutes(todayMinutes)} hint="今天累计的专注时长" />
+          <StatCard
+            label="累计专注"
+            value={fmtMinutes(stats.totalMinutes)}
+            hint={`共 ${stats.totalCount} 个番茄`}
+          />
+          <StatCard
+            label="连续打卡"
+            value={`${stats.streak} 天`}
+            hint={stats.streak > 0 ? '每天至少一个番茄' : '今天开张就算一天'}
+          />
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 border-t border-[var(--notes-sep)] pt-4 sm:flex-row sm:items-start">
+          <Calendar
+            className="shin-cal"
+            showOutsideDays={false}
+            modifiers={{ done: stats.doneDates }}
+            modifiersClassNames={{ done: 'shin-done' }}
+            defaultMonth={new Date(`${today}T00:00:00`)}
+            formatters={{
+              formatCaption: (date) => `${date.getFullYear()} 年 ${date.getMonth() + 1} 月`,
+              formatWeekdayName: (date) => '日一二三四五六'[date.getDay()],
+            }}
+          />
+          <div className="min-w-0 space-y-2">
+            <p className="text-[11px] font-semibold text-[var(--notes-text)]">打卡日历</p>
+            <p className="flex items-center gap-1.5 text-[11px] text-[var(--notes-text-2)]">
+              <span className="inline-block h-4 w-4 rounded-[5px] border border-[var(--accent-border)] bg-[var(--notes-blue-bg)]" />
+              蓝底 ＝ 那天至少完成 1 个番茄
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--notes-text-2)]">
+              {`本月打卡 ${stats.monthDays} 天，累计 ${stats.totalCount} 个番茄、${fmtMinutes(
+                stats.totalMinutes,
+              )}的专注。`}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--notes-text-2)]">
+              连续天数从今天往回数，今天还没开张就从昨天算。
+            </p>
+          </div>
+        </div>
+      </SectionCard>
     </ThreePane>
   );
 }
