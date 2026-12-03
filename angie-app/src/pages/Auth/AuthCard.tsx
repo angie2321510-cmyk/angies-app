@@ -19,7 +19,7 @@ export default function AuthCard({ title, subtitle, children, footer }: AuthCard
             <span className="h-3 w-3 rounded-full bg-[#28c840]" />
           </div>
           <p className="text-[13px] font-semibold tracking-wide text-[var(--notes-text-2)]">
-            Angie 的工作与生活
+            我的工作与生活
           </p>
         </div>
 
