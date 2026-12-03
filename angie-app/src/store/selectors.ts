@@ -12,11 +12,47 @@ import type {
  * EXPORTS: periodTime, groupTodos, countTodayTodo, buildTodayTimeline,
  * sumMeals, last7DaysKcal, mealsBySlot, ledgerInRange, ledgerSummary,
  * categoryBreakdown, weeklyLedger, habitStreak, lastNDays, bodyStats,
- * todayCourses, TargetKcal, parseTargetWeight, readTargetWeight
+ * todayCourses, TargetKcal, readKcalTarget, parseTargetWeight, readTargetWeight
  */
 
-/** 目标区间（千卡） */
+/** 目标区间（千卡）——默认值；用户改过的存在 settings.kcalTarget 里 */
 export const TargetKcal = { min: 1200, max: 1450, scale: 1800 } as const;
+
+/** 每日热量目标允许的范围 */
+export const KCAL_MIN = 800;
+export const KCAL_MAX = 4000;
+
+export interface KcalTarget {
+  min: number;
+  max: number;
+  /** 进度条的满格值，比上限再留一点余量 */
+  scale: number;
+}
+
+/** 校验一个热量目标；不合法返回 null */
+export function parseKcalTarget(min: unknown, max: unknown): { min: number; max: number } | null {
+  const lo = typeof min === 'number' ? min : Number(String(min ?? '').trim());
+  const hi = typeof max === 'number' ? max : Number(String(max ?? '').trim());
+  if (!Number.isInteger(lo) || !Number.isInteger(hi)) return null;
+  if (lo < KCAL_MIN || hi > KCAL_MAX) return null;
+  if (lo >= hi) return null;
+  return { min: lo, max: hi };
+}
+
+/** 满格值：默认 1800，上限调高时跟着放宽，留 200 千卡余量并取整到 50 */
+export function kcalScale(max: number): number {
+  return Math.max(TargetKcal.scale, Math.ceil((max + 200) / 50) * 50);
+}
+
+/** 从存档读热量目标，没设过或存坏了用默认 */
+export function readKcalTarget(settings: Record<string, unknown> | undefined): KcalTarget {
+  const raw = settings?.kcalTarget as { min?: unknown; max?: unknown } | undefined;
+  const parsed = parseKcalTarget(raw?.min, raw?.max) ?? {
+    min: TargetKcal.min,
+    max: TargetKcal.max,
+  };
+  return { ...parsed, scale: kcalScale(parsed.max) };
+}
 
 export interface PeriodTime {
   startMin: number;

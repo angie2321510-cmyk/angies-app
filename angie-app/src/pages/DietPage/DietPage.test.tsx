@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import DietPage from '@/pages/DietPage/DietPage';
-import { renderPage, seedData } from '@/test/render';
+import { TEST_USER, renderPage, seedData } from '@/test/render';
+import { storageKeyFor } from '@/store/storage';
 import type { IMeal } from '@/lib/types';
 
 const now = new Date();
@@ -142,5 +143,45 @@ describe('P7 饮食记录', () => {
     renderPage(<DietPage />);
     expect(screen.getByText('近 7 天')).toBeInTheDocument();
     expect(screen.getByText('虚线为上限 1450')).toBeInTheDocument();
+  });
+
+  it('改每日目标后标题、状态和 7 天提示一起更新，并存进存档', async () => {
+    const user = userEvent.setup();
+    seedData({ meals: [meal({ id: 'm1', name: '午饭', kcal: 1300 })] });
+    renderPage(<DietPage />);
+
+    expect(screen.getByText('今日目标 1200–1450 千卡')).toBeInTheDocument();
+    expect(statusText()).toBe('在目标区间内');
+
+    const min = screen.getByLabelText('热量下限（千卡）');
+    const max = screen.getByLabelText('热量上限（千卡）');
+    await user.clear(min);
+    await user.type(min, '1400');
+    await user.clear(max);
+    await user.type(max, '1600');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(screen.getByText('今日目标 1400–1600 千卡')).toBeInTheDocument();
+    expect(statusText()).toBe('还能吃 100 千卡');
+    expect(screen.getByText('虚线为上限 1600')).toBeInTheDocument();
+    expect(screen.getByText('超过 1600 千卡的那天，柱子会变成暖色。')).toBeInTheDocument();
+
+    const saved = JSON.parse(localStorage.getItem(storageKeyFor(TEST_USER.id)) ?? '{}');
+    expect(saved.settings.kcalTarget).toEqual({ min: 1400, max: 1600 });
+  });
+
+  it('下限不小于上限时提示，且不写进存档', async () => {
+    const user = userEvent.setup();
+    renderPage(<DietPage />);
+
+    const max = screen.getByLabelText('热量上限（千卡）');
+    await user.clear(max);
+    await user.type(max, '1000');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('填 800–4000 之间，且下限要小于上限');
+    expect(screen.getByText('今日目标 1200–1450 千卡')).toBeInTheDocument();
+    const saved = JSON.parse(localStorage.getItem(storageKeyFor(TEST_USER.id)) ?? '{}');
+    expect(saved.settings.kcalTarget).toBeUndefined();
   });
 });

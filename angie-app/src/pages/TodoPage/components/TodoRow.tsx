@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
-import { TODO_CATEGORIES } from '@/lib/types';
 import type { ITodo, TodoCategory } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { dueLabel, isOverdue } from '@/pages/TodoPage/todo-utils';
@@ -8,23 +7,38 @@ import { dueLabel, isOverdue } from '@/pages/TodoPage/todo-utils';
 interface TodoRowProps {
   todo: ITodo;
   today: string;
+  /** 当前可选的分类清单（用户自己维护） */
+  categories: string[];
   onToggle: () => void;
   onUpdate: (patch: Partial<Pick<ITodo, 'title' | 'dueDate' | 'category'>>) => void;
   onDelete: () => void;
 }
 
-export default function TodoRow({ todo, today, onToggle, onUpdate, onDelete }: TodoRowProps) {
+export default function TodoRow({
+  todo,
+  today,
+  categories,
+  onToggle,
+  onUpdate,
+  onDelete,
+}: TodoRowProps) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(todo.title);
   const [dueDate, setDueDate] = useState(todo.dueDate ?? '');
   const [category, setCategory] = useState<TodoCategory>(todo.category);
+
+  // 自己这条的分类不在清单里时也要能选回来
+  const options = categories.includes(todo.category)
+    ? categories
+    : [todo.category, ...categories];
 
   const overdue = isOverdue(todo.dueDate, today);
   const dueText = dueLabel(todo.dueDate, today);
 
   const save = () => {
     if (!title.trim()) return;
-    onUpdate({ title: title.trim(), dueDate: dueDate || null, category });
+    const nextCategory = options.includes(category) ? category : todo.category;
+    onUpdate({ title: title.trim(), dueDate: dueDate || null, category: nextCategory });
     setEditing(false);
   };
 
@@ -51,7 +65,7 @@ export default function TodoRow({ todo, today, onToggle, onUpdate, onDelete }: T
             aria-label="编辑类别"
             className="h-8 rounded border border-border bg-card px-2 text-sm"
           >
-            {TODO_CATEGORIES.map((c) => (
+            {options.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

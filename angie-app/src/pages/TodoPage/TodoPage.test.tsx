@@ -44,7 +44,8 @@ describe('P3 待办页面', () => {
 
     expect(screen.getByText('交统计学作业')).toBeInTheDocument();
     expect(screen.getByText('明天')).toBeInTheDocument();
-    expect(screen.getByText('作业', { selector: 'span' })).toBeInTheDocument();
+    const row = screen.getByText('交统计学作业').closest('.notes-list-row') as HTMLElement;
+    expect(within(row).getByText('作业')).toBeInTheDocument();
     expect(form().getByLabelText('待办标题')).toHaveValue('');
   });
 
@@ -138,5 +139,52 @@ describe('P3 待办页面', () => {
     renderPage(<TodoPage />);
     expect(screen.getByText('以后')).toBeInTheDocument();
     expect(screen.getByText('无截止')).toBeInTheDocument();
+  });
+
+  it('新增分类后可以拿它建任务，并出现在筛选里', async () => {
+    const user = userEvent.setup();
+    renderPage(<TodoPage />);
+
+    const manager = within(screen.getByRole('form', { name: '新增分类（待办分类）' }));
+    await user.type(manager.getByLabelText('新分类名字（待办分类）'), '健身');
+    await user.click(manager.getByRole('button', { name: '添加' }));
+
+    expect(
+      within(screen.getByRole('group', { name: '按类别筛选' })).getByRole('button', { name: '健身' }),
+    ).toBeInTheDocument();
+
+    await user.type(form().getByLabelText('待办标题'), '练腿');
+    await user.click(form().getByRole('button', { name: '健身' }));
+    await user.click(form().getByRole('button', { name: '添加' }));
+
+    const row = screen.getByText('练腿').closest('.notes-list-row') as HTMLElement;
+    expect(within(row).getByText('健身')).toBeInTheDocument();
+  });
+
+  it('分类改名后，原来的待办跟着改', async () => {
+    const user = userEvent.setup();
+    seedData({ todos: [makeTodo({ id: 't1', title: '交作业', category: '作业' })] });
+    renderPage(<TodoPage />);
+
+    await user.click(screen.getByRole('button', { name: '重命名分类 作业' }));
+    const input = screen.getByLabelText('改名 作业');
+    await user.clear(input);
+    await user.type(input, '课业');
+    await user.click(screen.getByRole('button', { name: '保存改名 作业' }));
+
+    const row = screen.getByText('交作业').closest('.notes-list-row') as HTMLElement;
+    expect(within(row).getByText('课业')).toBeInTheDocument();
+  });
+
+  it('删掉分类后，原来的待办归到「其他」', async () => {
+    const user = userEvent.setup();
+    seedData({ todos: [makeTodo({ id: 't1', title: '投简历', category: '实习投递' })] });
+    renderPage(<TodoPage />);
+
+    await user.click(screen.getByRole('button', { name: '删除分类 实习投递' }));
+
+    const row = screen.getByText('投简历').closest('.notes-list-row') as HTMLElement;
+    expect(within(row).getByText('其他')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '删除分类 实习投递' })).not.toBeInTheDocument();
   });
 });

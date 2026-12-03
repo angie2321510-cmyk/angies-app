@@ -13,12 +13,14 @@ import { TargetKcal } from '@/store/selectors';
 
 interface WeekKcalChartProps {
   data: { date: string; kcal: number }[];
+  /** 每日上限（千卡），超了柱子变暖色 */
+  max?: number;
 }
 
 const BAR_COLOR = '#5D8A72';
 const OVER_COLOR = '#B4846C';
 
-export default function WeekKcalChart({ data }: WeekKcalChartProps) {
+export default function WeekKcalChart({ data, max = TargetKcal.max }: WeekKcalChartProps) {
   const chartData = data.map((d) => ({ ...d, label: d.date.slice(5) }));
 
   return (
@@ -44,14 +46,19 @@ export default function WeekKcalChart({ data }: WeekKcalChartProps) {
             contentStyle={{ fontSize: 12, borderRadius: 6 }}
           />
           <ReferenceLine
-            y={TargetKcal.max}
+            y={max}
             stroke="#B4846C"
             strokeDasharray="4 4"
-            label={{ value: '1450', position: 'insideTopRight', fontSize: 10, fill: '#8A8272' }}
+            label={{
+              value: String(max),
+              position: 'insideTopRight',
+              fontSize: 10,
+              fill: '#8A8272',
+            }}
           />
           <Bar dataKey="kcal" radius={[3, 3, 0, 0]} maxBarSize={26}>
             {chartData.map((d) => (
-              <Cell key={d.date} fill={d.kcal > TargetKcal.max ? OVER_COLOR : BAR_COLOR} />
+              <Cell key={d.date} fill={d.kcal > max ? OVER_COLOR : BAR_COLOR} />
             ))}
           </Bar>
         </BarChart>

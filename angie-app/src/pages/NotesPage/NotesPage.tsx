@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAppData } from '@/store/app-data-context';
 import { addNote, removeNote, updateNote } from '@/store/mutations';
 import { NOTE_CATEGORIES } from '@/lib/types';
-import type { INote, NoteCategory } from '@/lib/types';
+import { readCategories, removeCategory, renameCategory } from '@/lib/categories';
+import type { INote } from '@/lib/types';
 import EmptyState from '@/components/common/EmptyState';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
+import CategoryManager from '@/components/common/CategoryManager';
+import SectionCard from '@/components/common/SectionCard';
 import ThreePane from '@/components/shell/ThreePane';
 import NoteComposer from '@/pages/NotesPage/components/NoteComposer';
 import NoteCard from '@/pages/NotesPage/components/NoteCard';
 import { cn } from '@/lib/utils';
 
-type FilterKey = NoteCategory | '全部';
+type FilterKey = string;
+
+const SETTINGS_KEY = 'noteCategories';
 
 export default function NotesPage() {
   const { data, today, commit } = useAppData();
@@ -20,12 +26,54 @@ export default function NotesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<INote | null>(null);
 
+  const categories = readCategories(data.settings, SETTINGS_KEY, NOTE_CATEGORIES);
+  const activeFilter = filter === '全部' || categories.includes(filter) ? filter : '全部';
+
   const keyword = query.trim();
   const visible = data.notes.filter((n) => {
-    const matchCategory = filter === '全部' || n.category === filter;
+    const matchCategory = activeFilter === '全部' || n.category === activeFilter;
     const matchText = keyword === '' || n.content.includes(keyword);
     return matchCategory && matchText;
   });
+
+  const saveCategories = (next: string[]) => {
+    commit((d) => ({ ...d, settings: { ...d.settings, [SETTINGS_KEY]: next } }));
+    toast.success('分类已更新');
+  };
+
+  const handleRename = (from: string, to: string) => {
+    commit((d) => {
+      const next = renameCategory(
+        readCategories(d.settings, SETTINGS_KEY, NOTE_CATEGORIES),
+        from,
+        to,
+      ).list;
+      return {
+        ...d,
+        notes: d.notes.map((n) => (n.category === from ? { ...n, category: to } : n)),
+        settings: { ...d.settings, [SETTINGS_KEY]: next },
+      };
+    });
+    toast.success(`「${from}」改名为「${to}」`);
+  };
+
+  const handleRemove = (name: string) => {
+    const rest = categories.filter((item) => item !== name);
+    // 删掉后原来的笔记归到「未分类」；连未分类都删了就用剩下的第一个
+    const fallback = rest.includes('未分类') ? '未分类' : (rest[0] ?? '未分类');
+    commit((d) => {
+      const next = removeCategory(
+        readCategories(d.settings, SETTINGS_KEY, NOTE_CATEGORIES),
+        name,
+      ).list;
+      return {
+        ...d,
+        notes: d.notes.map((n) => (n.category === name ? { ...n, category: fallback } : n)),
+        settings: { ...d.settings, [SETTINGS_KEY]: next },
+      };
+    });
+    toast.success(`已删除分类「${name}」`);
+  };
 
   const listHeader = (
     <div className="space-y-2">
@@ -39,14 +87,14 @@ export default function NotesPage() {
         />
       </div>
       <div className="flex flex-wrap gap-1" role="group" aria-label="按类别筛选灵感">
-        {(['全部', ...NOTE_CATEGORIES] as FilterKey[]).map((item) => (
+        {(['全部', ...categories] as FilterKey[]).map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => setFilter(item)}
             className={cn(
               'rounded-full px-2.5 py-[3px] text-[11px] transition-colors',
-              filter === item
+              activeFilter === item
                 ? 'bg-[var(--notes-blue-bg)] font-medium text-[var(--notes-blue)]'
                 : 'text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)]',
             )}
@@ -74,6 +122,7 @@ export default function NotesPage() {
                 key={note.id}
                 note={note}
                 today={today}
+                categories={categories}
                 selected={selectedId === note.id}
                 onSelect={() => setSelectedId(note.id)}
                 onUpdate={(patch) => commit((d) => updateNote(d, note.id, patch))}
@@ -90,7 +139,28 @@ export default function NotesPage() {
           </p>
         </div>
 
-        <NoteComposer onAdd={(content, category) => commit((d) => addNote(d, content, category))} />
+        <NoteComposer
+          categories={categories}
+          onAdd={(content, category) => commit((d) => addNote(d, content, category))}
+        />
+
+        <div className="mt-4">
+          <SectionCard title="分类" hint="名字改完，原来的记录跟着走">
+            <CategoryManager
+              title="灵感分类"
+              hint="点铅笔改名，点垃圾桶删掉；改完立刻生效。"
+              categories={categories}
+              fallback="未分类"
+              onAdd={(name) => saveCategories([...categories, name])}
+              onRename={handleRename}
+              onRemove={handleRemove}
+              onReset={() => {
+                commit((d) => ({ ...d, settings: { ...d.settings, [SETTINGS_KEY]: [...NOTE_CATEGORIES] } }));
+                toast.success('分类已恢复默认');
+              }}
+            />
+          </SectionCard>
+        </div>
 
         <div className="mt-6">
           {data.notes.length === 0 ? (

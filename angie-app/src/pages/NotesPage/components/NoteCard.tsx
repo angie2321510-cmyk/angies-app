@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { relativeTime } from '@/lib/date';
-import { NOTE_CATEGORIES } from '@/lib/types';
 import type { INote, NoteCategory } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface NoteCardProps {
   note: INote;
   today: string;
+  /** 当前可选的分类清单（用户自己维护） */
+  categories: string[];
   selected?: boolean;
   onSelect?: () => void;
   onUpdate: (patch: Partial<Pick<INote, 'content' | 'category'>>) => void;
@@ -18,6 +19,7 @@ interface NoteCardProps {
 export default function NoteCard({
   note,
   today,
+  categories,
   selected,
   onSelect,
   onUpdate,
@@ -27,13 +29,19 @@ export default function NoteCard({
   const [draft, setDraft] = useState(note.content);
   const [category, setCategory] = useState<NoteCategory>(note.category);
 
+  // 自己这条的分类即使不在清单里也要能显示出来
+  const options = categories.includes(note.category)
+    ? categories
+    : [note.category, ...categories];
+  const active = categories.includes(category) ? category : note.category;
+
   const [firstLine, ...rest] = note.content.split('\n');
   const preview = rest.join(' ').trim();
 
   const save = () => {
     const text = draft.trim();
     if (!text) return;
-    onUpdate({ content: text, category });
+    onUpdate({ content: text, category: active });
     setEditing(false);
   };
 
@@ -49,14 +57,14 @@ export default function NoteCard({
         />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-1" role="group" aria-label="编辑类别">
-            {NOTE_CATEGORIES.map((item) => (
+            {options.map((item) => (
               <button
                 key={item}
                 type="button"
                 onClick={() => setCategory(item)}
                 className={cn(
                   'rounded-full px-2 py-0.5 text-[11px] transition-colors',
-                  category === item
+                  active === item
                     ? 'bg-[var(--notes-blue-bg)] font-medium text-[var(--notes-blue)]'
                     : 'text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)]',
                 )}

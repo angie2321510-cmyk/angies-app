@@ -2,24 +2,27 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { TODO_CATEGORIES } from '@/lib/types';
 import type { TodoCategory, TodoInput } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface TodoFormProps {
   today: string;
+  /** 当前可选的分类清单（用户自己维护） */
+  categories: string[];
   onAdd: (input: TodoInput) => void;
 }
 
-export default function TodoForm({ today, onAdd }: TodoFormProps) {
+export default function TodoForm({ today, categories, onAdd }: TodoFormProps) {
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState(today);
-  const [category, setCategory] = useState<TodoCategory>('作业');
+  const [category, setCategory] = useState<TodoCategory>(categories[0] ?? '其他');
+
+  const active = categories.includes(category) ? category : (categories[0] ?? '其他');
 
   const submit = () => {
     const trimmed = title.trim();
     if (!trimmed) return;
-    onAdd({ title: trimmed, dueDate: dueDate || null, category });
+    onAdd({ title: trimmed, dueDate: dueDate || null, category: active });
     setTitle('');
   };
 
@@ -48,14 +51,14 @@ export default function TodoForm({ today, onAdd }: TodoFormProps) {
         className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       />
       <div className="flex overflow-hidden rounded-md border border-border" role="group" aria-label="选择类别">
-        {TODO_CATEGORIES.map((item) => (
+        {categories.map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => setCategory(item)}
             className={cn(
               'px-2.5 py-1.5 text-xs transition-colors',
-              category === item
+              active === item
                 ? 'bg-accent font-medium text-accent-foreground'
                 : 'text-muted-foreground hover:bg-secondary',
             )}

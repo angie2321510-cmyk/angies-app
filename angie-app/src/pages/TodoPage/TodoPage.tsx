@@ -1,13 +1,16 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { useAppData } from '@/store/app-data-context';
 import { addTodo, removeTodo, toggleTodo, updateTodo } from '@/store/mutations';
 import { countTodayTodo, groupTodos } from '@/store/selectors';
 import type { ITodo, TodoCategory, TodoInput } from '@/lib/types';
 import { TODO_CATEGORIES } from '@/lib/types';
+import { readCategories, removeCategory, renameCategory } from '@/lib/categories';
 import PageHeader from '@/components/common/PageHeader';
 import SectionCard from '@/components/common/SectionCard';
 import EmptyState from '@/components/common/EmptyState';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
+import CategoryManager from '@/components/common/CategoryManager';
 import ThreePane from '@/components/shell/ThreePane';
 import TodoForm from '@/pages/TodoPage/components/TodoForm';
 import TodoRow from '@/pages/TodoPage/components/TodoRow';
@@ -15,6 +18,8 @@ import { cn } from '@/lib/utils';
 
 type TabKey = 'open' | 'done';
 type FilterKey = TodoCategory | '全部';
+
+const SETTINGS_KEY = 'todoCategories';
 
 const GROUP_META: Array<{ key: 'overdue' | 'today' | 'week' | 'later'; label: string }> = [
   { key: 'overdue', label: '逾期' },
@@ -28,12 +33,22 @@ interface GroupBlockProps {
   items: ITodo[];
   tone?: 'warning';
   today: string;
+  categories: string[];
   onToggle: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Pick<ITodo, 'title' | 'dueDate' | 'category'>>) => void;
   onDelete: (todo: ITodo) => void;
 }
 
-function GroupBlock({ label, items, tone, today, onToggle, onUpdate, onDelete }: GroupBlockProps) {
+function GroupBlock({
+  label,
+  items,
+  tone,
+  today,
+  categories,
+  onToggle,
+  onUpdate,
+  onDelete,
+}: GroupBlockProps) {
   if (items.length === 0) return null;
   return (
     <div>
@@ -53,6 +68,7 @@ function GroupBlock({ label, items, tone, today, onToggle, onUpdate, onDelete }:
           key={todo.id}
           todo={todo}
           today={today}
+          categories={categories}
           onToggle={() => onToggle(todo.id)}
           onUpdate={(patch) => onUpdate(todo.id, patch)}
           onDelete={() => onDelete(todo)}
@@ -68,7 +84,12 @@ export default function TodoPage() {
   const [filter, setFilter] = useState<FilterKey>('全部');
   const [pendingDelete, setPendingDelete] = useState<ITodo | null>(null);
 
-  const byCategory = data.todos.filter((t) => filter === '全部' || t.category === filter);
+  const categories = readCategories(data.settings, SETTINGS_KEY, TODO_CATEGORIES);
+  const activeFilter = filter === '全部' || categories.includes(filter) ? filter : '全部';
+
+  const byCategory = data.todos.filter(
+    (t) => activeFilter === '全部' || t.category === activeFilter,
+  );
   const openGroups = groupTodos(byCategory, today);
   const doneItems = byCategory
     .filter((t) => t.done)
@@ -82,6 +103,44 @@ export default function TodoPage() {
     openGroups.today.length +
     openGroups.week.length +
     openGroups.later.length;
+
+  const saveCategories = (next: string[]) => {
+    commit((d) => ({ ...d, settings: { ...d.settings, [SETTINGS_KEY]: next } }));
+    toast.success('分类已更新');
+  };
+
+  const handleRename = (from: string, to: string) => {
+    commit((d) => {
+      const next = renameCategory(
+        readCategories(d.settings, SETTINGS_KEY, TODO_CATEGORIES),
+        from,
+        to,
+      ).list;
+      return {
+        ...d,
+        todos: d.todos.map((t) => (t.category === from ? { ...t, category: to } : t)),
+        settings: { ...d.settings, [SETTINGS_KEY]: next },
+      };
+    });
+    toast.success(`「${from}」改名为「${to}」`);
+  };
+
+  const handleRemove = (name: string) => {
+    const rest = categories.filter((item) => item !== name);
+    const fallback = rest.includes('其他') ? '其他' : (rest[0] ?? '其他');
+    commit((d) => {
+      const next = removeCategory(
+        readCategories(d.settings, SETTINGS_KEY, TODO_CATEGORIES),
+        name,
+      ).list;
+      return {
+        ...d,
+        todos: d.todos.map((t) => (t.category === name ? { ...t, category: fallback } : t)),
+        settings: { ...d.settings, [SETTINGS_KEY]: next },
+      };
+    });
+    toast.success(`已删除分类「${name}」`);
+  };
 
   const listHeader = (
     <div className="space-y-2">
@@ -108,14 +167,14 @@ export default function TodoPage() {
         ))}
       </div>
       <div className="flex flex-wrap gap-1" role="group" aria-label="按类别筛选">
-        {(['全部', ...TODO_CATEGORIES] as FilterKey[]).map((item) => (
+        {(['全部', ...categories] as FilterKey[]).map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => setFilter(item)}
             className={cn(
               'rounded-full px-2.5 py-[3px] text-[11px] transition-colors',
-              filter === item
+              activeFilter === item
                 ? 'bg-[var(--notes-blue-bg)] font-medium text-[var(--notes-blue)]'
                 : 'text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)]',
             )}
@@ -141,9 +200,9 @@ export default function TodoPage() {
             ) : tab === 'open' ? (
               openTotal === 0 ? (
                 <EmptyState
-                  title={filter === '全部' ? '未完成的都做完了' : `没有「${filter}」类的待办`}
+                  title={activeFilter === '全部' ? '未完成的都做完了' : `没有「${activeFilter}」类的待办`}
                   description={
-                    filter === '全部' ? '去「已完成」看看做过的，或者加一件新的。' : '换个类别筛选看看。'
+                    activeFilter === '全部' ? '去「已完成」看看做过的，或者加一件新的。' : '换个类别筛选看看。'
                   }
                 />
               ) : (
@@ -154,6 +213,7 @@ export default function TodoPage() {
                     tone={group.key === 'overdue' ? 'warning' : undefined}
                     items={openGroups[group.key]}
                     today={today}
+                    categories={categories}
                     onToggle={(id) => commit((d) => toggleTodo(d, id))}
                     onUpdate={(id, patch) => commit((d) => updateTodo(d, id, patch))}
                     onDelete={setPendingDelete}
@@ -168,6 +228,7 @@ export default function TodoPage() {
                   key={todo.id}
                   todo={todo}
                   today={today}
+                  categories={categories}
                   onToggle={() => commit((d) => toggleTodo(d, todo.id))}
                   onUpdate={(patch) => commit((d) => updateTodo(d, todo.id, patch))}
                   onDelete={() => setPendingDelete(todo)}
@@ -182,7 +243,29 @@ export default function TodoPage() {
           description={`今天到期 ${todayStat.total} 件，已完成 ${todayStat.done} 件`}
         />
 
-        <TodoForm today={today} onAdd={(input: TodoInput) => commit((d) => addTodo(d, input))} />
+        <TodoForm
+          today={today}
+          categories={categories}
+          onAdd={(input: TodoInput) => commit((d) => addTodo(d, input))}
+        />
+
+        <div className="mt-4">
+          <SectionCard title="分类" hint="名字改完，原来的待办跟着走">
+            <CategoryManager
+              title="待办分类"
+              hint="点铅笔改名，点垃圾桶删掉；改完立刻生效。"
+              categories={categories}
+              fallback="其他"
+              onAdd={(name) => saveCategories([...categories, name])}
+              onRename={handleRename}
+              onRemove={handleRemove}
+              onReset={() => {
+                commit((d) => ({ ...d, settings: { ...d.settings, [SETTINGS_KEY]: [...TODO_CATEGORIES] } }));
+                toast.success('分类已恢复默认');
+              }}
+            />
+          </SectionCard>
+        </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <SectionCard bodyClassName="px-4 py-3">

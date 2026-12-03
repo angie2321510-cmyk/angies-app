@@ -12,7 +12,9 @@ import {
   ledgerInRange,
   ledgerSummary,
   periodTime,
+  parseKcalTarget,
   parseTargetWeight,
+  readKcalTarget,
   readTargetWeight,
   sumMeals,
   todayCourses,
@@ -280,5 +282,48 @@ describe('P1 习惯与身体统计', () => {
     expect(readTargetWeight({ targetWeight: 'oops' })).toBe(105);
     expect(readTargetWeight({ targetWeight: -3 })).toBe(105);
     expect(readTargetWeight({ targetWeight: '102.5' })).toBe(102.5);
+  });
+});
+
+describe('P2 热量目标可调', () => {
+  it('默认就是 1200–1450，满格 1800', () => {
+    expect(readKcalTarget({})).toEqual({ min: 1200, max: 1450, scale: 1800 });
+    expect(readKcalTarget(undefined)).toEqual({ min: 1200, max: 1450, scale: 1800 });
+  });
+
+  it('读存档里的自定义目标', () => {
+    expect(readKcalTarget({ kcalTarget: { min: 1300, max: 1500 } })).toEqual({
+      min: 1300,
+      max: 1500,
+      scale: 1800,
+    });
+  });
+
+  it('上限抬高时满格跟着放宽', () => {
+    expect(readKcalTarget({ kcalTarget: { min: 1600, max: 2000 } }).scale).toBe(2200);
+  });
+
+  it('下限必须小于上限，范围 800–4000，且是整数', () => {
+    expect(parseKcalTarget(1200, 1450)).toEqual({ min: 1200, max: 1450 });
+    expect(parseKcalTarget('1200', '1450')).toEqual({ min: 1200, max: 1450 });
+    expect(parseKcalTarget(1500, 1500)).toBeNull();
+    expect(parseKcalTarget(1600, 1500)).toBeNull();
+    expect(parseKcalTarget(700, 1450)).toBeNull();
+    expect(parseKcalTarget(1200, 4100)).toBeNull();
+    expect(parseKcalTarget(1200.5, 1450)).toBeNull();
+    expect(parseKcalTarget('', '')).toBeNull();
+  });
+
+  it('存坏的设置回落默认', () => {
+    expect(readKcalTarget({ kcalTarget: { min: 'x', max: 1450 } })).toEqual({
+      min: 1200,
+      max: 1450,
+      scale: 1800,
+    });
+    expect(readKcalTarget({ kcalTarget: { min: 1800, max: 1200 } })).toEqual({
+      min: 1200,
+      max: 1450,
+      scale: 1800,
+    });
   });
 });

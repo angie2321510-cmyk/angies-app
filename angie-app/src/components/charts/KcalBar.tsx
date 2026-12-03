@@ -1,15 +1,19 @@
 import { TargetKcal } from '@/store/selectors';
+import type { KcalTarget } from '@/store/selectors';
 import { cn } from '@/lib/utils';
 
 interface KcalBarProps {
   intake: number;
+  /** 不传就用默认 1200–1450 */
+  target?: KcalTarget;
 }
 
-export default function KcalBar({ intake }: KcalBarProps) {
-  const pct = Math.min(100, (intake / TargetKcal.scale) * 100);
-  const minTick = (TargetKcal.min / TargetKcal.scale) * 100;
-  const maxTick = (TargetKcal.max / TargetKcal.scale) * 100;
-  const over = intake > TargetKcal.max;
+export default function KcalBar({ intake, target = TargetKcal }: KcalBarProps) {
+  const { min, max, scale } = target;
+  const pct = Math.min(100, (intake / scale) * 100);
+  const minTick = (min / scale) * 100;
+  const maxTick = (max / scale) * 100;
+  const over = intake > max;
 
   return (
     <div>
@@ -18,20 +22,20 @@ export default function KcalBar({ intake }: KcalBarProps) {
           className="absolute top-0 -translate-x-1/2 text-[10px] tabular-nums text-muted-foreground"
           style={{ left: `${minTick}%` }}
         >
-          {TargetKcal.min}
+          {min}
         </div>
         <div
           className="absolute top-0 -translate-x-1/2 text-[10px] tabular-nums text-muted-foreground"
           style={{ left: `${maxTick}%` }}
         >
-          {TargetKcal.max}
+          {max}
         </div>
 
         <div
           className="relative h-3 w-full overflow-hidden rounded-full bg-secondary"
           role="progressbar"
           aria-valuemin={0}
-          aria-valuemax={TargetKcal.scale}
+          aria-valuemax={scale}
           aria-valuenow={Math.round(intake)}
           aria-label="今日热量进度"
         >

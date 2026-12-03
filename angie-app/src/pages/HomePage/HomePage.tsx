@@ -10,6 +10,7 @@ import {
   categoryBreakdown,
   countTodayTodo,
   ledgerSummary,
+  readKcalTarget,
   readTargetWeight,
   sumMeals,
   weeklyLedger,
@@ -45,6 +46,7 @@ export default function HomePage() {
   const categories = categoryBreakdown(data.ledger, 'thisMonth', today);
   const timeline = buildTodayTimeline(data, today);
   const target = readTargetWeight(data.settings);
+  const kcal = readKcalTarget(data.settings);
   const stats = bodyStats(data.bodyRecords, today, target);
   const series = weightSeries(data.bodyRecords, today, 30).slice(-14);
   const recentNotes = data.notes
@@ -80,9 +82,9 @@ export default function HomePage() {
         />
         <StatCard
           label="今日热量"
-          value={`${fmtKcal(intake)} / 1450`}
-          hint={intake > 1450 ? '已超出上限' : '千卡'}
-          tone={intake > 1450 ? 'warning' : 'default'}
+          value={`${fmtKcal(intake)} / ${kcal.max}`}
+          hint={intake > kcal.max ? '已超出上限' : '千卡'}
+          tone={intake > kcal.max ? 'warning' : 'default'}
           onClick={() => navigate('/diet')}
         />
         <StatCard

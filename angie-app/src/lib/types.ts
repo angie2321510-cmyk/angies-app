@@ -6,9 +6,13 @@ export type ID = string;
 
 /* ---------------- 待办 ---------------- */
 
-export type TodoCategory = '作业' | '竞赛' | '雅思' | '实习投递' | '其他';
+/**
+ * 待办分类：默认给一套常用的；用户能在页面上自己增删改，
+ * 所以只约束成字符串，不再固定成几个字面量。
+ */
+export type TodoCategory = string;
 
-export const TODO_CATEGORIES: TodoCategory[] = [
+export const TODO_CATEGORIES: string[] = [
   '作业',
   '竞赛',
   '雅思',
@@ -90,9 +94,10 @@ export interface StudyPlanInput {
 
 /* ---------------- 灵感记 ---------------- */
 
-export type NoteCategory = '论文 idea' | '自媒体选题' | '未分类';
+/** 灵感分类：同样可以在页面上自己增删改 */
+export type NoteCategory = string;
 
-export const NOTE_CATEGORIES: NoteCategory[] = [
+export const NOTE_CATEGORIES: string[] = [
   '论文 idea',
   '自媒体选题',
   '未分类',
