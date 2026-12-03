@@ -6,6 +6,7 @@ import {
   Lightbulb,
   ListChecks,
   Settings,
+  Timer,
   TrendingUp,
   UtensilsCrossed,
   Wallet,
@@ -21,6 +22,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: '学习',
     items: [
       { path: '/todo', label: '待办', icon: ListChecks },
+      { path: '/focus', label: '陪伴学习', icon: Timer },
       { path: '/schedule', label: '课程与计划', icon: CalendarDays },
       { path: '/notes', label: '灵感记', icon: Lightbulb },
     ],
@@ -41,8 +43,10 @@ function countsOf(data: ReturnType<typeof useAppData>['data'], today: string): R
   const pending = data.todos.filter((t) => !t.done).length;
   const kcal = sumMeals(data.meals, today);
   const checked = data.habits.filter((h) => h.checkins.includes(today)).length;
+  const pomodoros = data.pomodoroRecords.filter((r) => r.completedAt.slice(0, 10) === today).length;
   return {
     '/todo': pending ? String(pending) : '',
+    '/focus': pomodoros ? String(pomodoros) : '',
     '/notes': data.notes.length ? String(data.notes.length) : '',
     '/ledger': data.ledger.length ? String(data.ledger.length) : '',
     '/diet': kcal ? `${kcal}` : '',

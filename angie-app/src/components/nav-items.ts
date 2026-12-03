@@ -5,6 +5,7 @@ import {
   Lightbulb,
   ListChecks,
   Settings,
+  Timer,
   TrendingUp,
   UtensilsCrossed,
   Wallet,
@@ -20,6 +21,7 @@ export interface NavItem {
 export const PRIMARY_NAV: NavItem[] = [
   { path: '/', label: '首页', icon: LayoutDashboard },
   { path: '/todo', label: '待办', icon: ListChecks },
+  { path: '/focus', label: '陪伴学习', icon: Timer },
   { path: '/schedule', label: '课程与计划', icon: CalendarDays },
   { path: '/notes', label: '灵感记', icon: Lightbulb },
   { path: '/ledger', label: '记账', icon: Wallet },

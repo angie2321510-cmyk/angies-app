@@ -23,9 +23,14 @@ const ARRAY_FIELDS = [
   'meals',
   'habits',
   'bodyRecords',
+  'focusTasks',
+  'pomodoroRecords',
 ] as const;
 
 type ArrayField = (typeof ARRAY_FIELDS)[number];
+
+/** 后加的两个模块：旧备份文件里没有它们，导入时补成空数组而不是报错 */
+const OPTIONAL_ARRAY_FIELDS: ArrayField[] = ['focusTasks', 'pomodoroRecords'];
 
 const REQUIRED_FIELDS: Record<ArrayField, string[]> = {
   todos: ['id', 'title', 'category', 'done'],
@@ -36,6 +41,8 @@ const REQUIRED_FIELDS: Record<ArrayField, string[]> = {
   meals: ['id', 'name', 'kcal', 'slot', 'date'],
   habits: ['id', 'name', 'checkins'],
   bodyRecords: ['id', 'date', 'weight'],
+  focusTasks: ['id', 'title', 'estimate', 'done'],
+  pomodoroRecords: ['id', 'minutes', 'completedAt'],
 };
 
 export interface LoadResult {
@@ -134,6 +141,10 @@ export function parseImport(text: string): IAppData {
   const obj = parsed as Record<string, unknown>;
   if (typeof obj.version !== 'number') {
     throw new Error('文件结构不正确：缺少 version 字段');
+  }
+  // 旧备份里没有陪学模块，补成空数组，别让老文件导不进来
+  for (const field of OPTIONAL_ARRAY_FIELDS) {
+    if (obj[field] === undefined) obj[field] = [];
   }
   for (const field of ARRAY_FIELDS) {
     if (!Array.isArray(obj[field])) {

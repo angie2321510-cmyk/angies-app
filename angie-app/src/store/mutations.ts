@@ -4,6 +4,7 @@ import type {
   BodyInput,
   ICourse,
   CourseInput,
+  IFocusTask,
   IHabit,
   ILedgerEntry,
   LedgerInput,
@@ -11,6 +12,7 @@ import type {
   MealInput,
   INote,
   NoteCategory,
+  IPomodoroRecord,
   IStudyPlan,
   StudyPlanInput,
   ITodo,
@@ -24,7 +26,8 @@ import { newId } from '@/lib/id';
  * toggleStudyPlan, removeStudyPlan, addNote, updateNote, removeNote,
  * addLedgerEntry, updateLedgerEntry, removeLedgerEntry, addMeal, updateMeal,
  * removeMeal, addHabit, toggleHabitCheckin, removeHabit, upsertBodyRecord,
- * removeBodyRecord
+ * removeBodyRecord, addFocusTask, toggleFocusTask, removeFocusTask,
+ * addPomodoroRecord
  */
 
 function nowIso(now?: string): string {
@@ -42,6 +45,8 @@ export function createEmptyData(): IAppData {
     meals: [],
     habits: [],
     bodyRecords: [],
+    focusTasks: [],
+    pomodoroRecords: [],
     settings: {},
   };
 }
@@ -308,4 +313,54 @@ export function upsertBodyRecord(data: IAppData, input: BodyInput): IAppData {
 
 export function removeBodyRecord(data: IAppData, id: string): IAppData {
   return { ...data, bodyRecords: data.bodyRecords.filter((r) => r.id !== id) };
+}
+
+/* ---------------- 陪伴学习 / 番茄钟 ---------------- */
+
+export function addFocusTask(
+  data: IAppData,
+  input: { title: string; estimate: number },
+  now?: string,
+): IAppData {
+  const task: IFocusTask = {
+    id: newId(),
+    title: input.title.trim(),
+    estimate: Math.max(1, Math.round(input.estimate)),
+    done: false,
+    createdAt: nowIso(now),
+    completedAt: null,
+  };
+  return { ...data, focusTasks: [...data.focusTasks, task] };
+}
+
+export function toggleFocusTask(data: IAppData, id: string, now?: string): IAppData {
+  const stamp = nowIso(now);
+  return {
+    ...data,
+    focusTasks: data.focusTasks.map((task) =>
+      task.id === id
+        ? { ...task, done: !task.done, completedAt: task.done ? null : stamp }
+        : task,
+    ),
+  };
+}
+
+export function removeFocusTask(data: IAppData, id: string): IAppData {
+  return { ...data, focusTasks: data.focusTasks.filter((task) => task.id !== id) };
+}
+
+/** 只有完整走完一个专注番茄才调用它；中途放弃不记 */
+export function addPomodoroRecord(
+  data: IAppData,
+  input: { taskId: string | null; taskTitle: string; minutes: number },
+  now?: string,
+): IAppData {
+  const record: IPomodoroRecord = {
+    id: newId(),
+    taskId: input.taskId,
+    taskTitle: input.taskTitle,
+    minutes: input.minutes,
+    completedAt: nowIso(now),
+  };
+  return { ...data, pomodoroRecords: [record, ...data.pomodoroRecords] };
 }

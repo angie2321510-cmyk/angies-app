@@ -7,6 +7,7 @@ import LoginPage from '@/pages/Auth/LoginPage';
 import RegisterPage from '@/pages/Auth/RegisterPage';
 import HomePage from '@/pages/HomePage/HomePage';
 import TodoPage from '@/pages/TodoPage/TodoPage';
+import FocusPage from '@/pages/FocusPage/FocusPage';
 import SchedulePage from '@/pages/SchedulePage/SchedulePage';
 import NotesPage from '@/pages/NotesPage/NotesPage';
 import LedgerPage from '@/pages/LedgerPage/LedgerPage';
@@ -35,6 +36,7 @@ export default function App() {
           >
             <Route index element={<HomePage />} />
             <Route path="todo" element={<TodoPage />} />
+            <Route path="focus" element={<FocusPage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="notes" element={<NotesPage />} />
             <Route path="ledger" element={<LedgerPage />} />

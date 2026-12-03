@@ -6,7 +6,7 @@ import { PRIMARY_NAV, SETTINGS_NAV } from '@/components/nav-items';
 import { applyTheme, persistTheme, readStoredDark } from '@/lib/theme';
 
 /** 采用「列表栏 + 编辑区」三栏结构的页面 */
-const SPLIT_ROUTES = ['/notes', '/todo', '/ledger', '/diet', '/habits', '/body'];
+const SPLIT_ROUTES = ['/notes', '/todo', '/focus', '/ledger', '/diet', '/habits', '/body'];
 
 interface AppShellProps {
   children: React.ReactNode;

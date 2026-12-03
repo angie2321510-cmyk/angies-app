@@ -1,5 +1,6 @@
 // EXPORTS: ITodo, TodoCategory, TodoInput, ICourse, CourseColor, IStudyPlan, INote, NoteCategory,
-// LedgerType, ExpenseCategory, IncomeCategory, ILedgerEntry, MealSlot, IMeal, IHabit, IBodyRecord, IAppData
+// LedgerType, ExpenseCategory, IncomeCategory, ILedgerEntry, MealSlot, IMeal, IHabit, IBodyRecord,
+// IFocusTask, PomodoroDurations, DEFAULT_POMODORO, IPomodoroRecord, IAppData
 
 export type ID = string;
 
@@ -204,6 +205,37 @@ export interface BodyInput {
   arm: number | null;
 }
 
+/* ---------------- 陪伴学习 / 番茄钟 ---------------- */
+
+export interface IFocusTask {
+  id: ID;
+  title: string;
+  /** 预计要吃几个番茄 */
+  estimate: number;
+  done: boolean;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface PomodoroDurations {
+  focus: number;
+  short: number;
+  long: number;
+}
+
+export const DEFAULT_POMODORO: PomodoroDurations = { focus: 25, short: 5, long: 15 };
+
+export interface IPomodoroRecord {
+  id: ID;
+  /** 关联的学习任务，没选任务时为 null */
+  taskId: string | null;
+  /** 冗余存标题：任务删了记录也还看得懂 */
+  taskTitle: string;
+  /** 本次专注的分钟数（按当时的设置） */
+  minutes: number;
+  completedAt: string;
+}
+
 /* ---------------- 存档 ---------------- */
 
 export interface IAppData {
@@ -216,5 +248,7 @@ export interface IAppData {
   meals: IMeal[];
   habits: IHabit[];
   bodyRecords: IBodyRecord[];
+  focusTasks: IFocusTask[];
+  pomodoroRecords: IPomodoroRecord[];
   settings: Record<string, unknown>;
 }

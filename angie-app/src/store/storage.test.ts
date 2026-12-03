@@ -116,6 +116,19 @@ describe('P1 导入校验', () => {
     expect(data.settings).toEqual({});
   });
 
+  it('旧备份缺少陪学模块时会补成空数组，不挡导入', () => {
+    const data = parseImport(JSON.stringify(valid));
+    expect(data.focusTasks).toEqual([]);
+    expect(data.pomodoroRecords).toEqual([]);
+  });
+
+  it('陪学模块的记录字段不对会被拒绝', () => {
+    const bad = { ...valid, pomodoroRecords: [{ id: 'p1' }] };
+    expect(() => parseImport(JSON.stringify(bad))).toThrow(
+      'pomodoroRecords 的记录缺少 minutes',
+    );
+  });
+
   it('非 JSON 文件被拒绝', () => {
     expect(() => parseImport('not json')).toThrow('文件不是合法的 JSON');
   });

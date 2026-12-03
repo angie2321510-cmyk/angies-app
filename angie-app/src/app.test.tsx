@@ -15,6 +15,7 @@ function renderAt(path: string) {
 
 const ROUTES: Array<[string, string]> = [
   ['/todo', '待办'],
+  ['/focus', '陪伴学习'],
   ['/schedule', '课程与计划'],
   ['/notes', '灵感记'],
   ['/ledger', '记账'],
