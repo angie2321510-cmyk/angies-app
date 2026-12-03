@@ -56,31 +56,31 @@ export default function MealRow({ meal, onDelete, onUpdateGrams }: MealRowProps)
   }
 
   return (
-    <div className="group flex items-center gap-2 py-1.5">
-      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{meal.name}</span>
+    <div className="notes-list-row group flex items-center gap-2">
+      <span className="notes-row-title min-w-0 flex-1 truncate">{meal.name}</span>
       {meal.grams !== null ? (
         <button
           type="button"
           onClick={() => canEdit && setEditing(true)}
           aria-label={`修改 ${meal.name} 份量`}
           className={cn(
-            'shrink-0 text-[11px] tabular-nums text-muted-foreground',
-            canEdit && 'hover:text-primary hover:underline',
+            'shrink-0 text-[11px] tabular-nums text-[var(--notes-text-2)]',
+            canEdit && 'hover:text-[var(--notes-blue)] hover:underline',
           )}
         >
           {meal.grams} 克
         </button>
       ) : null}
-      <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-foreground">
+      <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-[var(--notes-text-2)]">
         {meal.kcal} 千卡
       </span>
       <button
         type="button"
         onClick={onDelete}
         aria-label={`删除 ${meal.name}`}
-        className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus:opacity-100"
+        className="rounded p-1 text-[var(--notes-text-2)] opacity-0 transition-opacity hover:text-[var(--destructive)] group-hover:opacity-100 focus:opacity-100"
       >
-        <Trash2 className="h-3 w-3" />
+        <Trash2 className="h-3 w-3" strokeWidth={1.5} />
       </button>
     </div>
   );

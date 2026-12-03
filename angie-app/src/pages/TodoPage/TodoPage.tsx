@@ -1,11 +1,6 @@
 import { useState } from 'react';
 import { useAppData } from '@/store/app-data-context';
-import {
-  addTodo,
-  removeTodo,
-  toggleTodo,
-  updateTodo,
-} from '@/store/mutations';
+import { addTodo, removeTodo, toggleTodo, updateTodo } from '@/store/mutations';
 import { countTodayTodo, groupTodos } from '@/store/selectors';
 import type { ITodo, TodoCategory, TodoInput } from '@/lib/types';
 import { TODO_CATEGORIES } from '@/lib/types';
@@ -13,6 +8,7 @@ import PageHeader from '@/components/common/PageHeader';
 import SectionCard from '@/components/common/SectionCard';
 import EmptyState from '@/components/common/EmptyState';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
+import ThreePane from '@/components/shell/ThreePane';
 import TodoForm from '@/pages/TodoPage/components/TodoForm';
 import TodoRow from '@/pages/TodoPage/components/TodoRow';
 import { cn } from '@/lib/utils';
@@ -40,30 +36,28 @@ interface GroupBlockProps {
 function GroupBlock({ label, items, tone, today, onToggle, onUpdate, onDelete }: GroupBlockProps) {
   if (items.length === 0) return null;
   return (
-    <div className="mb-4 last:mb-0">
-      <div className="mb-1 flex items-center gap-2 px-1">
+    <div>
+      <div className="flex items-center gap-2 border-b border-[var(--notes-sep)] bg-[var(--notes-sidebar)] px-3.5 py-1.5">
         <h3
           className={cn(
-            'text-[12px] font-semibold tracking-wide',
-            tone === 'warning' ? 'text-warning' : 'text-muted-foreground',
+            'text-[11px] font-semibold tracking-wide',
+            tone === 'warning' ? 'text-[var(--warning)]' : 'text-[var(--notes-text-2)]',
           )}
         >
           {label}
         </h3>
-        <span className="text-[11px] text-muted-foreground">{items.length}</span>
+        <span className="text-[11px] text-[var(--notes-text-2)]">{items.length}</span>
       </div>
-      <div className="divide-y divide-border/70">
-        {items.map((todo) => (
-          <TodoRow
-            key={todo.id}
-            todo={todo}
-            today={today}
-            onToggle={() => onToggle(todo.id)}
-            onUpdate={(patch) => onUpdate(todo.id, patch)}
-            onDelete={() => onDelete(todo)}
-          />
-        ))}
-      </div>
+      {items.map((todo) => (
+        <TodoRow
+          key={todo.id}
+          todo={todo}
+          today={today}
+          onToggle={() => onToggle(todo.id)}
+          onUpdate={(patch) => onUpdate(todo.id, patch)}
+          onDelete={() => onDelete(todo)}
+        />
+      ))}
     </div>
   );
 }
@@ -83,122 +77,143 @@ export default function TodoPage() {
   const doneCount = data.todos.length - openCount;
   const todayStat = countTodayTodo(data.todos, today);
 
-  const handleAdd = (input: TodoInput) => {
-    commit((d) => addTodo(d, input));
-  };
+  const openTotal =
+    openGroups.overdue.length +
+    openGroups.today.length +
+    openGroups.week.length +
+    openGroups.later.length;
+
+  const listHeader = (
+    <div className="space-y-2">
+      <div className="flex gap-0.5 rounded-[7px] bg-[var(--notes-field)] p-0.5">
+        {(
+          [
+            ['open', `未完成 ${openCount}`],
+            ['done', `已完成 ${doneCount}`],
+          ] as Array<[TabKey, string]>
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={cn(
+              'flex-1 rounded-[5px] px-2 py-1 text-[12px] transition-colors',
+              tab === key
+                ? 'bg-[var(--card)] font-medium text-[var(--notes-text)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                : 'text-[var(--notes-text-2)] hover:text-[var(--notes-text)]',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1" role="group" aria-label="按类别筛选">
+        {(['全部', ...TODO_CATEGORIES] as FilterKey[]).map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setFilter(item)}
+            className={cn(
+              'rounded-full px-2.5 py-[3px] text-[11px] transition-colors',
+              filter === item
+                ? 'bg-[var(--notes-blue-bg)] font-medium text-[var(--notes-blue)]'
+                : 'text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)]',
+            )}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <>
-      <PageHeader
-        title="待办"
-        description={`今天到期 ${todayStat.total} 件，已完成 ${todayStat.done} 件`}
-      />
-
-      <TodoForm today={today} onAdd={handleAdd} />
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1 rounded-md border border-border bg-card p-0.5">
-          {(
-            [
-              ['open', `未完成 ${openCount}`],
-              ['done', `已完成 ${doneCount}`],
-            ] as Array<[TabKey, string]>
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={cn(
-                'rounded px-3 py-1.5 text-xs transition-colors',
-                tab === key
-                  ? 'bg-accent font-medium text-accent-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="按类别筛选">
-          {(['全部', ...TODO_CATEGORIES] as FilterKey[]).map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setFilter(item)}
-              className={cn(
-                'rounded-full px-2.5 py-1 text-[11px] transition-colors',
-                filter === item
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border text-muted-foreground hover:bg-secondary',
-              )}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <SectionCard className="mt-3" bodyClassName="p-3">
-        {data.todos.length === 0 ? (
-          <EmptyState
-            title="还没有任何待办"
-            description="在上面输入一件事、选好截止日期和类别，回车就加进来了。"
-          />
-        ) : tab === 'open' ? (
-          openGroups.overdue.length +
-            openGroups.today.length +
-            openGroups.week.length +
-            openGroups.later.length ===
-          0 ? (
-            <EmptyState
-              title={filter === '全部' ? '未完成的都做完了' : `没有「${filter}」类的待办`}
-              description={
-                filter === '全部' ? '去「已完成」看看做过的，或者加一件新的。' : '换个类别筛选看看。'
-              }
-            />
-          ) : (
-            GROUP_META.map((group) => (
-              <GroupBlock
-                key={group.key}
-                label={group.label}
-                tone={group.key === 'overdue' ? 'warning' : undefined}
-                items={openGroups[group.key]}
-                today={today}
-                onToggle={(id) => commit((d) => toggleTodo(d, id))}
-                onUpdate={(id, patch) => commit((d) => updateTodo(d, id, patch))}
-                onDelete={setPendingDelete}
+      <ThreePane
+        listHeader={listHeader}
+        list={
+          <div className="notes-enter">
+            {data.todos.length === 0 ? (
+              <EmptyState
+                title="还没有任何待办"
+                description="右侧输入一件事、选好截止日期和类别，回车就加进来了。"
               />
-            ))
-          )
-        ) : doneItems.length === 0 ? (
-          <EmptyState title="还没有完成的任务" description="勾掉一件，它就会出现在这里。" />
-        ) : (
-          <div className="divide-y divide-border/70">
-            {doneItems.map((todo) => (
-              <TodoRow
-                key={todo.id}
-                todo={todo}
-                today={today}
-                onToggle={() => commit((d) => toggleTodo(d, todo.id))}
-                onUpdate={(patch) => commit((d) => updateTodo(d, todo.id, patch))}
-                onDelete={() => setPendingDelete(todo)}
-              />
-            ))}
+            ) : tab === 'open' ? (
+              openTotal === 0 ? (
+                <EmptyState
+                  title={filter === '全部' ? '未完成的都做完了' : `没有「${filter}」类的待办`}
+                  description={
+                    filter === '全部' ? '去「已完成」看看做过的，或者加一件新的。' : '换个类别筛选看看。'
+                  }
+                />
+              ) : (
+                GROUP_META.map((group) => (
+                  <GroupBlock
+                    key={group.key}
+                    label={group.label}
+                    tone={group.key === 'overdue' ? 'warning' : undefined}
+                    items={openGroups[group.key]}
+                    today={today}
+                    onToggle={(id) => commit((d) => toggleTodo(d, id))}
+                    onUpdate={(id, patch) => commit((d) => updateTodo(d, id, patch))}
+                    onDelete={setPendingDelete}
+                  />
+                ))
+              )
+            ) : doneItems.length === 0 ? (
+              <EmptyState title="还没有完成的任务" description="勾掉一件，它就会出现在这里。" />
+            ) : (
+              doneItems.map((todo) => (
+                <TodoRow
+                  key={todo.id}
+                  todo={todo}
+                  today={today}
+                  onToggle={() => commit((d) => toggleTodo(d, todo.id))}
+                  onUpdate={(patch) => commit((d) => updateTodo(d, todo.id, patch))}
+                  onDelete={() => setPendingDelete(todo)}
+                />
+              ))
+            )}
           </div>
-        )}
-      </SectionCard>
+        }
+      >
+        <PageHeader
+          title="待办"
+          description={`今天到期 ${todayStat.total} 件，已完成 ${todayStat.done} 件`}
+        />
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title="删除这条待办？"
-        description={pendingDelete ? `「${pendingDelete.title}」将被删除，无法恢复。` : undefined}
-        confirmLabel="删除"
-        onConfirm={() => {
-          if (pendingDelete) commit((d) => removeTodo(d, pendingDelete.id));
-        }}
-        onClose={() => setPendingDelete(null)}
-      />
+        <TodoForm today={today} onAdd={(input: TodoInput) => commit((d) => addTodo(d, input))} />
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <SectionCard bodyClassName="px-4 py-3">
+            <p className="text-[11px] text-[var(--notes-text-2)]">未完成</p>
+            <p className="mt-1 text-[22px] font-semibold tabular-nums">{openCount}</p>
+          </SectionCard>
+          <SectionCard bodyClassName="px-4 py-3">
+            <p className="text-[11px] text-[var(--notes-text-2)]">今天到期</p>
+            <p className="mt-1 text-[22px] font-semibold tabular-nums">{todayStat.total}</p>
+          </SectionCard>
+          <SectionCard bodyClassName="px-4 py-3">
+            <p className="text-[11px] text-[var(--notes-text-2)]">已完成</p>
+            <p className="mt-1 text-[22px] font-semibold tabular-nums">{doneCount}</p>
+          </SectionCard>
+        </div>
+
+        <p className="mt-4 text-[12px] leading-relaxed text-[var(--notes-text-2)]">
+          左边按逾期 / 今天 / 本周 / 以后自动分组，勾一下直接标完成；标题、日期、类别都能就地改。
+        </p>
+
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          title="删除这条待办？"
+          description={pendingDelete ? `「${pendingDelete.title}」将被删除，无法恢复。` : undefined}
+          confirmLabel="删除"
+          onConfirm={() => {
+            if (pendingDelete) commit((d) => removeTodo(d, pendingDelete.id));
+          }}
+          onClose={() => setPendingDelete(null)}
+        />
+      </ThreePane>
     </>
   );
 }

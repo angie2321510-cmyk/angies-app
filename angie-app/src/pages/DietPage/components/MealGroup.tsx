@@ -14,35 +14,31 @@ function sumKcal(list: IMeal[]): number {
 
 export default function MealGroup({ groups, onDelete, onUpdateGrams }: MealGroupProps) {
   return (
-    <div className="space-y-3">
+    <div>
       {MEAL_SLOTS.map((slot) => {
         const list = groups[slot] ?? [];
         return (
           <div key={slot} data-slot={slot}>
-            <div className="flex items-baseline justify-between border-b border-border/70 pb-1">
-              <span className="text-[12px] font-medium text-foreground">
+            <div className="flex items-baseline justify-between border-b border-[var(--notes-sep)] bg-[var(--notes-sidebar)] px-3.5 py-1.5">
+              <span className="text-[11px] font-semibold text-[var(--notes-text-2)]">
                 {slot}
-                <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
-                  {list.length} 项
-                </span>
+                <span className="ml-1.5 font-normal tabular-nums">{list.length} 项</span>
               </span>
-              <span className="text-[11px] tabular-nums text-muted-foreground">
+              <span className="text-[11px] tabular-nums text-[var(--notes-text-2)]">
                 {sumKcal(list)} 千卡
               </span>
             </div>
             {list.length === 0 ? (
-              <p className="py-1.5 text-[11px] text-muted-foreground">还没有记录</p>
+              <p className="px-3.5 py-2 text-[11px] text-[var(--notes-text-2)]">还没有记录</p>
             ) : (
-              <div className="divide-y divide-border/50">
-                {list.map((meal) => (
-                  <MealRow
-                    key={meal.id}
-                    meal={meal}
-                    onDelete={() => onDelete(meal.id)}
-                    onUpdateGrams={(grams, kcal) => onUpdateGrams(meal.id, grams, kcal)}
-                  />
-                ))}
-              </div>
+              list.map((meal) => (
+                <MealRow
+                  key={meal.id}
+                  meal={meal}
+                  onDelete={() => onDelete(meal.id)}
+                  onUpdateGrams={(grams, kcal) => onUpdateGrams(meal.id, grams, kcal)}
+                />
+              ))
             )}
           </div>
         );

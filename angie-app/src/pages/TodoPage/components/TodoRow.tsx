@@ -84,33 +84,36 @@ export default function TodoRow({ todo, today, onToggle, onUpdate, onDelete }: T
   }
 
   return (
-    <div className="group flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-secondary/60">
+    <div className="notes-list-row group flex items-start gap-3">
       <button
         type="button"
         onClick={onToggle}
         aria-label={todo.done ? `取消完成 ${todo.title}` : `完成 ${todo.title}`}
         aria-pressed={todo.done}
-        className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border transition-colors"
+        className="mt-0.5 grid h-[17px] w-[17px] shrink-0 place-items-center rounded-full border transition-colors"
         style={{
-          borderColor: todo.done ? 'var(--primary)' : 'var(--muted-foreground)',
-          backgroundColor: todo.done ? 'var(--primary)' : 'transparent',
+          borderColor: todo.done ? 'var(--notes-blue)' : 'var(--notes-text-2)',
+          backgroundColor: todo.done ? 'var(--notes-blue)' : 'transparent',
         }}
       >
-        {todo.done ? <Check className="h-3 w-3 text-primary-foreground" strokeWidth={3} /> : null}
+        {todo.done ? <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} /> : null}
       </button>
 
       <div className="min-w-0 flex-1">
         <p
           className={cn(
-            'break-words text-sm leading-6',
-            todo.done ? 'text-muted-foreground line-through' : 'text-foreground',
+            'notes-row-title break-words',
+            todo.done && 'text-[var(--notes-text-2)] line-through',
           )}
         >
           {todo.title}
         </p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="rounded bg-secondary px-1.5 py-0.5">{todo.category}</span>
-          <span className={cn(overdue && !todo.done && 'font-medium text-warning')}>{dueText}</span>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--notes-text-2)]">
+          <span>{todo.category}</span>
+          <span className="opacity-50">·</span>
+          <span className={cn(overdue && !todo.done && 'font-medium text-[var(--warning)]')}>
+            {dueText}
+          </span>
         </div>
       </div>
 
@@ -119,17 +122,17 @@ export default function TodoRow({ todo, today, onToggle, onUpdate, onDelete }: T
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`编辑 ${todo.title}`}
-          className="rounded p-1.5 text-muted-foreground hover:bg-background hover:text-foreground"
+          className="rounded p-1 text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)] hover:text-[var(--notes-text)]"
         >
-          <Pencil className="h-3.5 w-3.5" />
+          <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
         </button>
         <button
           type="button"
           onClick={onDelete}
           aria-label={`删除 ${todo.title}`}
-          className="rounded p-1.5 text-muted-foreground hover:bg-background hover:text-destructive"
+          className="rounded p-1 text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)] hover:text-[var(--destructive)]"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
         </button>
       </div>
     </div>

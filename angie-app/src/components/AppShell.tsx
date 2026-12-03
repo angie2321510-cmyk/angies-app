@@ -6,7 +6,7 @@ import { PRIMARY_NAV, SETTINGS_NAV } from '@/components/nav-items';
 
 const THEME_KEY = 'angie-theme';
 /** 采用「列表栏 + 编辑区」三栏结构的页面 */
-const SPLIT_ROUTES = ['/notes'];
+const SPLIT_ROUTES = ['/notes', '/todo', '/ledger', '/diet', '/habits', '/body'];
 
 function initialDark(): boolean {
   try {
@@ -79,7 +79,10 @@ export default function AppShell({ children }: AppShellProps) {
 
       <div className="notes-body">
         <SideNav />
-        <div className="min-h-0 overflow-y-auto">
+        <div
+          className="min-h-0 overflow-y-auto"
+          data-scroll-split={SPLIT_ROUTES.includes(pathname) ? 'true' : 'false'}
+        >
           <main
             data-split={SPLIT_ROUTES.includes(pathname) ? 'true' : 'false'}
             className="notes-enter mx-auto w-full max-w-[1120px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7"

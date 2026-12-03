@@ -86,7 +86,7 @@ export default function SideNav() {
       {/* 窄屏：横向文件夹条 */}
       <nav
         aria-label="顶部导航"
-        className="sticky top-[52px] z-30 flex gap-1 overflow-x-auto border-b px-2 py-1.5 lg:hidden"
+        className="sticky top-[52px] z-30 flex gap-1 overflow-x-auto border-b px-2 py-1.5 md:hidden"
         style={{ background: 'var(--notes-sidebar)', borderColor: 'var(--notes-sep)' }}
       >
         {flat.map((item) => (
@@ -95,7 +95,7 @@ export default function SideNav() {
       </nav>
 
       {/* 宽屏：文件夹边栏 */}
-      <aside className="notes-sidebar hidden lg:flex" aria-label="侧栏导航">
+      <aside className="notes-sidebar hidden md:flex" aria-label="侧栏导航">
         <nav aria-label="文件夹" className="flex flex-col gap-0.5">
           <p className="px-2.5 pb-1 pt-1 text-[13px] font-semibold">所有文件夹</p>
           {GROUPS.map((group) => (

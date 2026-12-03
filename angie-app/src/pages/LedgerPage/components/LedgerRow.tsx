@@ -89,22 +89,17 @@ export default function LedgerRow({ entry, onUpdate, onDelete }: LedgerRowProps)
   }
 
   return (
-    <div className="group flex items-center gap-2.5 py-2">
-      <span
-        className={cn(
-          'shrink-0 rounded px-1.5 py-0.5 text-[10px]',
-          entry.type === '收入' ? 'bg-primary/10 text-primary' : 'bg-secondary text-muted-foreground',
-        )}
-      >
-        {entry.category}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-        {entry.note || '—'}
-      </span>
+    <div className="notes-list-row group flex items-center gap-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="notes-row-title truncate">{entry.note || '—'}</p>
+        <p className="mt-0.5 text-[11px] text-[var(--notes-text-2)]">{entry.category}</p>
+      </div>
       <span
         className={cn(
           'shrink-0 text-[13px] tabular-nums',
-          entry.type === '收入' ? 'font-medium text-primary' : 'text-foreground',
+          entry.type === '收入'
+            ? 'font-medium text-[var(--notes-blue)]'
+            : 'text-[var(--notes-text)]',
         )}
       >
         {entry.type === '收入' ? '+' : '-'}
@@ -115,17 +110,17 @@ export default function LedgerRow({ entry, onUpdate, onDelete }: LedgerRowProps)
           type="button"
           aria-label={`编辑账目 ${entry.note || entry.category}`}
           onClick={() => setEditing(true)}
-          className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+          className="rounded p-1 text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)] hover:text-[var(--notes-text)]"
         >
-          <Pencil className="h-3 w-3" />
+          <Pencil className="h-3 w-3" strokeWidth={1.5} />
         </button>
         <button
           type="button"
           aria-label={`删除账目 ${entry.note || entry.category}`}
           onClick={onDelete}
-          className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-destructive"
+          className="rounded p-1 text-[var(--notes-text-2)] hover:bg-[var(--notes-hover)] hover:text-[var(--destructive)]"
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 className="h-3 w-3" strokeWidth={1.5} />
         </button>
       </div>
     </div>

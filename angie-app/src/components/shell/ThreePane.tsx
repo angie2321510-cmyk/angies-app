@@ -16,11 +16,11 @@ export default function ThreePane({ list, listHeader, children, className }: Thr
   return (
     <div
       className={cn(
-        'grid min-h-[calc(100vh-52px)] grid-cols-1 lg:grid-cols-[minmax(280px,1.2fr)_minmax(0,2.5fr)]',
+        'grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(196px,1.2fr)_minmax(0,2.5fr)]',
         className,
       )}
     >
-      <div className="notes-list-pane border-b border-[var(--notes-sep)] lg:border-b-0">
+      <div className="notes-list-pane border-b border-[var(--notes-sep)] md:border-b-0">
         {listHeader ? (
           <div className="border-b border-[var(--notes-sep)] px-3 py-2.5">{listHeader}</div>
         ) : null}
