@@ -2,11 +2,17 @@ import { createEmptyData } from '@/store/mutations';
 import type { IAppData } from '@/lib/types';
 
 /**
- * EXPORTS: STORAGE_KEY, loadData, saveData, serialize, parseImport,
- * backupFileName, downloadBackup
+ * EXPORTS: LEGACY_STORAGE_KEY, storageKeyFor, loadData, saveData,
+ * migrateLegacyData, serialize, parseImport, backupFileName, downloadBackup
  */
 
-export const STORAGE_KEY = 'angie-app:v1';
+/** 加账号体系之前的那一份存档，只用于给第一个注册的用户做迁移 */
+export const LEGACY_STORAGE_KEY = 'angie-app:v1';
+
+/** 每个用户一份：angie-app:v1:<userId> */
+export function storageKeyFor(userId: string): string {
+  return `${LEGACY_STORAGE_KEY}:${userId}`;
+}
 
 const ARRAY_FIELDS = [
   'todos',
@@ -47,13 +53,13 @@ function getStore(): Storage | null {
   }
 }
 
-export function loadData(): LoadResult {
+export function loadData(userId: string): LoadResult {
   const store = getStore();
   if (!store) return { data: createEmptyData(), recovered: false };
 
   let raw: string | null = null;
   try {
-    raw = store.getItem(STORAGE_KEY);
+    raw = store.getItem(storageKeyFor(userId));
   } catch {
     return { data: createEmptyData(), recovered: true };
   }
@@ -80,13 +86,33 @@ export function loadData(): LoadResult {
   }
 }
 
-export function saveData(data: IAppData): void {
+export function saveData(data: IAppData, userId: string): void {
   const store = getStore();
   if (!store) return;
   try {
-    store.setItem(STORAGE_KEY, JSON.stringify(data));
+    store.setItem(storageKeyFor(userId), JSON.stringify(data));
   } catch (error) {
     throw new Error(`本地保存失败：${String(error)}`);
+  }
+}
+
+/**
+ * 第一个用户注册时，把旧版单存档（angie-app:v1）整份复制到他的键下。
+ * 只复制、不删除旧键，旧数据留作兜底；已有自己存档时不覆盖。
+ * 返回是否真的迁移了。
+ */
+export function migrateLegacyData(userId: string): boolean {
+  const store = getStore();
+  if (!store) return false;
+  try {
+    const legacy = store.getItem(LEGACY_STORAGE_KEY);
+    if (!legacy) return false;
+    const target = storageKeyFor(userId);
+    if (store.getItem(target)) return false;
+    store.setItem(target, legacy);
+    return true;
+  } catch {
+    return false;
   }
 }
 

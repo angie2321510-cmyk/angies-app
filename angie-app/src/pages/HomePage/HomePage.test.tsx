@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useLocation } from 'react-router-dom';
 import HomePage from '@/pages/HomePage/HomePage';
-import { renderPage, seedData } from '@/test/render';
+import { TEST_USER, renderPage, seedData } from '@/test/render';
 import { loadData } from '@/store/storage';
 import type { ICourse, ILedgerEntry, INote, IStudyPlan, ITodo } from '@/lib/types';
 
@@ -133,7 +133,7 @@ describe('P10 首页', () => {
     expect(screen.getByText('论文可以做多模态虚假信息检测')).toBeInTheDocument();
     expect(form.getByLabelText('备忘内容')).toHaveValue('');
 
-    const saved = loadData().data;
+    const saved = loadData(TEST_USER.id).data;
     expect(saved.notes).toHaveLength(1);
     expect(saved.notes[0].category).toBe('未分类');
   });

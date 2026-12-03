@@ -3,23 +3,10 @@ import { Moon, Sun } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import SideNav from '@/components/SideNav';
 import { PRIMARY_NAV, SETTINGS_NAV } from '@/components/nav-items';
+import { applyTheme, persistTheme, readStoredDark } from '@/lib/theme';
 
-const THEME_KEY = 'angie-theme';
 /** 采用「列表栏 + 编辑区」三栏结构的页面 */
 const SPLIT_ROUTES = ['/notes', '/todo', '/ledger', '/diet', '/habits', '/body'];
-
-function initialDark(): boolean {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'dark') return true;
-    if (saved === 'light') return false;
-  } catch {
-    /* 读不到就跟随系统 */
-  }
-  return typeof window !== 'undefined' && window.matchMedia
-    ? window.matchMedia('(prefers-color-scheme: dark)').matches
-    : false;
-}
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -27,16 +14,11 @@ interface AppShellProps {
 
 export default function AppShell({ children }: AppShellProps) {
   const { pathname } = useLocation();
-  const [dark, setDark] = useState(initialDark);
+  const [dark, setDark] = useState(readStoredDark);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-    try {
-      localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
-    } catch {
-      /* 忽略写入失败 */
-    }
+    applyTheme(dark);
+    persistTheme(dark);
   }, [dark]);
 
   const all = [...PRIMARY_NAV, SETTINGS_NAV];

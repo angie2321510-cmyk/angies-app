@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import App from '@/app';
+import { signInAs } from '@/test/render';
 
 function renderAt(path: string) {
   return render(
@@ -21,6 +22,10 @@ function activeLabels(): string[] {
 const LABELS = ['首页', '待办', '课程与计划', '灵感记', '记账', '饮食', '习惯', '身体', '设置'];
 
 describe('P2 导航', () => {
+  beforeEach(() => {
+    signInAs();
+  });
+
   it('侧栏与窄屏导航都渲染出完整的 9 个入口', () => {
     renderAt('/');
     const navs = screen.getAllByRole('navigation');

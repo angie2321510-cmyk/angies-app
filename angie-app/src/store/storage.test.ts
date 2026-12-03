@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyData } from '@/store/mutations';
 import {
-  STORAGE_KEY,
+  LEGACY_STORAGE_KEY,
   backupFileName,
   loadData,
+  migrateLegacyData,
   parseImport,
   saveData,
   serialize,
+  storageKeyFor,
 } from '@/store/storage';
+
+const UID = 'u-test';
 
 describe('P1 本地存储', () => {
   it('保存后能原样读回', () => {
@@ -21,31 +25,67 @@ describe('P1 本地存储', () => {
       createdAt: '2026-12-03T01:00:00.000Z',
       completedAt: null,
     });
-    saveData(data);
-    const loaded = loadData();
+    saveData(data, UID);
+    const loaded = loadData(UID);
     expect(loaded.recovered).toBe(false);
     expect(loaded.data.todos).toHaveLength(1);
     expect(loaded.data.todos[0].title).toBe('写作业');
   });
 
+  it('每个用户一份存档，互不覆盖', () => {
+    const mine = createEmptyData();
+    mine.notes.push({
+      id: 'n1',
+      content: '我的想法',
+      category: '未分类',
+      createdAt: '2026-12-03T01:00:00.000Z',
+      updatedAt: null,
+    });
+    saveData(mine, 'u-a');
+    saveData(createEmptyData(), 'u-b');
+
+    expect(loadData('u-a').data.notes).toHaveLength(1);
+    expect(loadData('u-b').data.notes).toHaveLength(0);
+    expect(storageKeyFor('u-a')).toBe('angie-app:v1:u-a');
+  });
+
+  it('旧版单存档会迁移给新用户，且不改动旧键', () => {
+    const legacy = createEmptyData();
+    legacy.notes.push({
+      id: 'n0',
+      content: '加账号之前写的',
+      category: '未分类',
+      createdAt: '2026-12-03T01:00:00.000Z',
+      updatedAt: null,
+    });
+    localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(legacy));
+
+    expect(migrateLegacyData('u-first')).toBe(true);
+    expect(loadData('u-first').data.notes).toHaveLength(1);
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).not.toBeNull();
+
+    // 已经有自己存档时不覆盖
+    expect(migrateLegacyData('u-first')).toBe(false);
+  });
+
   it('存档内容损坏时回退为空存档并标记 recovered', () => {
-    localStorage.setItem(STORAGE_KEY, '这不是 JSON');
-    const loaded = loadData();
+    localStorage.setItem(storageKeyFor(UID), '这不是 JSON');
+    const loaded = loadData(UID);
     expect(loaded.recovered).toBe(true);
     expect(loaded.data.todos).toEqual([]);
     expect(loaded.data.habits).toEqual([]);
   });
 
   it('缺少字段的旧存档会被补齐为空数组', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, todos: [] }));
-    const loaded = loadData();
+    localStorage.setItem(storageKeyFor(UID), JSON.stringify({ version: 1, todos: [] }));
+    const loaded = loadData(UID);
     expect(loaded.recovered).toBe(false);
     expect(Array.isArray(loaded.data.ledger)).toBe(true);
     expect(loaded.data.ledger).toEqual([]);
   });
 
   it('从未使用过时返回空存档且不报错', () => {
-    const loaded = loadData();
+    const loaded = loadData(UID);
     expect(loaded.recovered).toBe(false);
     expect(serialize(loaded.data)).toContain('"version": 1');
   });
@@ -110,8 +150,8 @@ describe('P1 导入校验', () => {
       createdAt: '2026-12-03T01:00:00.000Z',
       updatedAt: null,
     });
-    saveData(data);
+    saveData(data, UID);
     expect(() => parseImport('{"version":1}')).toThrow();
-    expect(loadData().data.notes).toHaveLength(1);
+    expect(loadData(UID).data.notes).toHaveLength(1);
   });
 });

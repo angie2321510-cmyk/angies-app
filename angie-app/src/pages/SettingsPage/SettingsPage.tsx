@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, LogOut, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/auth/auth-context';
 import { useAppData } from '@/store/app-data-context';
 import { downloadBackup, parseImport } from '@/store/storage';
 import PageHeader from '@/components/common/PageHeader';
@@ -11,9 +13,12 @@ import type { IAppData } from '@/lib/types';
 
 export default function SettingsPage() {
   const { data, commit } = useAppData();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<IAppData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const handleExport = () => {
     const name = downloadBackup(data);
@@ -46,6 +51,31 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="设置" description="数据都在本机，备份是唯一的安全网" />
+
+      <div className="mb-4">
+        <SectionCard title="账号" hint="只在这台电脑上">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium text-foreground">
+                当前登录：{user?.username ?? '—'}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                每个账号的数据分开存，退出登录不会删掉任何记录，重新登录就能看到。
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 gap-1.5"
+              onClick={() => setConfirmLogout(true)}
+            >
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} />
+              退出登录
+            </Button>
+          </div>
+        </SectionCard>
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <SectionCard title="数据存放" hint="本机浏览器">
@@ -128,6 +158,20 @@ export default function SettingsPage() {
           setPending(null);
           if (inputRef.current) inputRef.current.value = '';
         }}
+      />
+
+      <ConfirmDialog
+        open={confirmLogout}
+        title="退出登录？"
+        description="退出后会回到登录页，数据仍然留在这台电脑上，重新登录就能看到。"
+        confirmLabel="退出"
+        onConfirm={() => {
+          setConfirmLogout(false);
+          logout();
+          toast.success('已退出登录');
+          navigate('/login', { replace: true });
+        }}
+        onClose={() => setConfirmLogout(false)}
       />
     </>
   );

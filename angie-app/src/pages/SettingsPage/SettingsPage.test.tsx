@@ -1,8 +1,8 @@
-﻿import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import SettingsPage from '@/pages/SettingsPage/SettingsPage';
-import { renderPage, seedData } from '@/test/render';
+import { TEST_USER, renderPage, seedData } from '@/test/render';
 import { loadData, serialize } from '@/store/storage';
 import { createEmptyData } from '@/store/mutations';
 import type { INote } from '@/lib/types';
@@ -71,7 +71,7 @@ describe('P11 设置与备份', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('导入失败');
     });
     expect(screen.getByRole('alert')).toHaveTextContent('不是合法的 JSON');
-    expect(loadData().data.notes).toHaveLength(1);
+    expect(loadData(TEST_USER.id).data.notes).toHaveLength(1);
     expect(screen.queryByText('用这个文件替换现有数据？')).not.toBeInTheDocument();
   });
 
@@ -124,9 +124,9 @@ describe('P11 设置与备份', () => {
     await user.click(screen.getByRole('button', { name: '覆盖导入' }));
 
     await waitFor(() => {
-      expect(loadData().data.notes[0]?.content).toBe('备份里的想法');
+      expect(loadData(TEST_USER.id).data.notes[0]?.content).toBe('备份里的想法');
     });
-    expect(loadData().data.ledger).toHaveLength(1);
+    expect(loadData(TEST_USER.id).data.ledger).toHaveLength(1);
   });
 
   it('取消导入时现有数据保持不变', async () => {
@@ -144,6 +144,6 @@ describe('P11 设置与备份', () => {
     });
     await user.click(screen.getByRole('button', { name: '取消' }));
 
-    expect(loadData().data.notes[0]?.content).toBe('原来的想法');
+    expect(loadData(TEST_USER.id).data.notes[0]?.content).toBe('原来的想法');
   });
 });
