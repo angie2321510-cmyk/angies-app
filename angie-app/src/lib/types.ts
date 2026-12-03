@@ -1,0 +1,220 @@
+// EXPORTS: ITodo, TodoCategory, TodoInput, ICourse, CourseColor, IStudyPlan, INote, NoteCategory,
+// LedgerType, ExpenseCategory, IncomeCategory, ILedgerEntry, MealSlot, IMeal, IHabit, IBodyRecord, IAppData
+
+export type ID = string;
+
+/* ---------------- 待办 ---------------- */
+
+export type TodoCategory = '作业' | '竞赛' | '雅思' | '实习投递' | '其他';
+
+export const TODO_CATEGORIES: TodoCategory[] = [
+  '作业',
+  '竞赛',
+  '雅思',
+  '实习投递',
+  '其他',
+];
+
+export interface ITodo {
+  id: ID;
+  title: string;
+  dueDate: string | null;
+  category: TodoCategory;
+  done: boolean;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface TodoInput {
+  title: string;
+  dueDate: string | null;
+  category: TodoCategory;
+}
+
+/* ---------------- 课程 ---------------- */
+
+export type CourseColor = 'pine' | 'sand' | 'clay' | 'slate' | 'moss' | 'plum';
+
+export const COURSE_COLORS: CourseColor[] = [
+  'pine',
+  'sand',
+  'clay',
+  'slate',
+  'moss',
+  'plum',
+];
+
+export const COURSE_COLOR_HEX: Record<CourseColor, string> = {
+  pine: '#5D8A72',
+  sand: '#C9A87C',
+  clay: '#B4846C',
+  slate: '#7C93A0',
+  moss: '#8FA37E',
+  plum: '#A185A0',
+};
+
+export interface ICourse {
+  id: ID;
+  weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  period: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  name: string;
+  location: string;
+  color: CourseColor;
+}
+
+export interface CourseInput {
+  weekday: ICourse['weekday'];
+  period: ICourse['period'];
+  name: string;
+  location: string;
+  color: CourseColor;
+}
+
+/* ---------------- 学习计划 ---------------- */
+
+export interface IStudyPlan {
+  id: ID;
+  date: string;
+  content: string;
+  minutes: number | null;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface StudyPlanInput {
+  date: string;
+  content: string;
+  minutes: number | null;
+}
+
+/* ---------------- 灵感记 ---------------- */
+
+export type NoteCategory = '论文 idea' | '自媒体选题' | '未分类';
+
+export const NOTE_CATEGORIES: NoteCategory[] = [
+  '论文 idea',
+  '自媒体选题',
+  '未分类',
+];
+
+export interface INote {
+  id: ID;
+  content: string;
+  category: NoteCategory;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+/* ---------------- 记账 ---------------- */
+
+export type LedgerType = '支出' | '收入';
+
+export type ExpenseCategory = '吃饭' | '交通' | '学习' | '购物' | '娱乐' | '其他';
+
+export type IncomeCategory = '兼职' | '生活费' | '其他';
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  '吃饭',
+  '交通',
+  '学习',
+  '购物',
+  '娱乐',
+  '其他',
+];
+
+export const INCOME_CATEGORIES: IncomeCategory[] = ['兼职', '生活费', '其他'];
+
+export interface ILedgerEntry {
+  id: ID;
+  type: LedgerType;
+  amount: number;
+  category: ExpenseCategory | IncomeCategory;
+  note: string;
+  date: string;
+}
+
+export interface LedgerInput {
+  type: LedgerType;
+  amount: number;
+  category: ExpenseCategory | IncomeCategory;
+  note: string;
+  date: string;
+}
+
+/* ---------------- 饮食 ---------------- */
+
+export type MealSlot = '早餐' | '午餐' | '晚餐' | '加餐';
+
+export const MEAL_SLOTS: MealSlot[] = ['早餐', '午餐', '晚餐', '加餐'];
+
+export interface IMeal {
+  id: ID;
+  name: string;
+  kcal: number;
+  grams: number | null;
+  slot: MealSlot;
+  date: string;
+  source: 'db' | 'manual';
+}
+
+export interface MealInput {
+  name: string;
+  kcal: number;
+  grams: number | null;
+  slot: MealSlot;
+  date: string;
+  source: 'db' | 'manual';
+}
+
+export interface IFoodItem {
+  id: string;
+  name: string;
+  /** 每 100 克大卡 */
+  kcalPer100g: number;
+  group: string;
+}
+
+/* ---------------- 习惯 ---------------- */
+
+export interface IHabit {
+  id: ID;
+  name: string;
+  createdAt: string;
+  checkins: string[];
+}
+
+/* ---------------- 身体 ---------------- */
+
+export interface IBodyRecord {
+  id: ID;
+  date: string;
+  weight: number;
+  waist: number | null;
+  hip: number | null;
+  thigh: number | null;
+  arm: number | null;
+}
+
+export interface BodyInput {
+  date: string;
+  weight: number;
+  waist: number | null;
+  hip: number | null;
+  thigh: number | null;
+  arm: number | null;
+}
+
+/* ---------------- 存档 ---------------- */
+
+export interface IAppData {
+  version: 1;
+  todos: ITodo[];
+  courses: ICourse[];
+  studyPlans: IStudyPlan[];
+  notes: INote[];
+  ledger: ILedgerEntry[];
+  meals: IMeal[];
+  habits: IHabit[];
+  bodyRecords: IBodyRecord[];
+  settings: Record<string, unknown>;
+}
