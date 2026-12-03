@@ -14,11 +14,17 @@ import type { IBodyRecord } from '@/lib/types';
 interface WeightChartProps {
   records: IBodyRecord[];
   compact?: boolean;
+  /** 目标体重（斤），画一条虚线参考线 */
+  target?: number;
 }
 
 const LINE_COLOR = '#5D8A72';
 
-export default function WeightChart({ records, compact = false }: WeightChartProps) {
+export default function WeightChart({
+  records,
+  compact = false,
+  target = TARGET_WEIGHT,
+}: WeightChartProps) {
   const data = records.map((r) => ({ date: r.date.slice(5), weight: r.weight }));
   const height = compact ? 56 : 200;
 
@@ -64,10 +70,15 @@ export default function WeightChart({ records, compact = false }: WeightChartPro
           )}
           {compact ? null : (
             <ReferenceLine
-              y={TARGET_WEIGHT}
+              y={target}
               stroke="#B4846C"
               strokeDasharray="4 4"
-              label={{ value: '105', position: 'insideBottomRight', fontSize: 10, fill: '#8A8272' }}
+              label={{
+                value: String(target),
+                position: 'insideBottomRight',
+                fontSize: 10,
+                fill: '#8A8272',
+              }}
             />
           )}
           <Line

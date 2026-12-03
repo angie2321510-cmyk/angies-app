@@ -2,7 +2,14 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useAppData } from '@/store/app-data-context';
 import { removeBodyRecord, upsertBodyRecord } from '@/store/mutations';
-import { TARGET_WEIGHT, bodyStats, weightSeries } from '@/store/selectors';
+import {
+  TARGET_WEIGHT_MAX,
+  TARGET_WEIGHT_MIN,
+  bodyStats,
+  parseTargetWeight,
+  readTargetWeight,
+  weightSeries,
+} from '@/store/selectors';
 import PageHeader from '@/components/common/PageHeader';
 import SectionCard from '@/components/common/SectionCard';
 import StatCard from '@/components/common/StatCard';
@@ -12,6 +19,8 @@ import ThreePane from '@/components/shell/ThreePane';
 import WeightChart from '@/components/charts/WeightChart';
 import BodyForm from '@/pages/BodyPage/components/BodyForm';
 import BodyHistory from '@/pages/BodyPage/components/BodyHistory';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type { BodyInput, IBodyRecord } from '@/lib/types';
 
 export default function BodyPage() {
@@ -19,8 +28,28 @@ export default function BodyPage() {
   const [pendingInput, setPendingInput] = useState<BodyInput | null>(null);
   const [pendingDelete, setPendingDelete] = useState<IBodyRecord | null>(null);
 
-  const stats = bodyStats(data.bodyRecords, today);
+  const target = readTargetWeight(data.settings);
+  const [draftTarget, setDraftTarget] = useState(String(target));
+  const [targetError, setTargetError] = useState('');
+
+  const stats = bodyStats(data.bodyRecords, today, target);
   const series = weightSeries(data.bodyRecords, today, 30);
+
+  const parsedDraft = parseTargetWeight(draftTarget);
+  /** 空着或没改动就不用点；填了非法值仍允许点，好让提示出来 */
+  const canSaveTarget = draftTarget.trim() !== '' && parsedDraft !== target;
+
+  const saveTarget = () => {
+    const next = parseTargetWeight(draftTarget);
+    if (next === null) {
+      setTargetError(`填 ${TARGET_WEIGHT_MIN}–${TARGET_WEIGHT_MAX} 之间的数字`);
+      return;
+    }
+    setTargetError('');
+    commit((d) => ({ ...d, settings: { ...d.settings, targetWeight: next } }));
+    setDraftTarget(String(next));
+    toast.success(`目标改成 ${next} 斤`);
+  };
 
   const handleSubmit = (input: BodyInput) => {
     const exists = data.bodyRecords.some((r) => r.date === input.date);
@@ -71,7 +100,7 @@ export default function BodyPage() {
           </div>
         }
       >
-        <PageHeader title="身体" description={`目标 ${TARGET_WEIGHT} 斤，只看趋势，不追单日波动`} />
+        <PageHeader title="身体" description={`目标 ${target} 斤，只看趋势，不追单日波动`} />
 
         <div className="grid grid-cols-2 gap-3">
           <StatCard label="当前体重" value={stats.current === null ? '—' : `${stats.current} 斤`} />
@@ -82,12 +111,55 @@ export default function BodyPage() {
         </div>
 
         <div className="mt-4">
+          <SectionCard title="目标体重" hint={`${TARGET_WEIGHT_MIN}–${TARGET_WEIGHT_MAX} 斤`}>
+            <form
+              aria-label="设置目标体重"
+              className="flex flex-wrap items-center gap-2"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveTarget();
+              }}
+            >
+              <Input
+                value={draftTarget}
+                onChange={(e) => {
+                  setDraftTarget(e.target.value.replace(/[^\d.]/g, ''));
+                  setTargetError('');
+                }}
+                inputMode="decimal"
+                aria-label="目标体重（斤）"
+                aria-invalid={targetError ? true : undefined}
+                className="h-9 w-24 text-sm tabular-nums"
+              />
+              <span className="text-[12px] text-[var(--notes-text-2)]">斤</span>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 gap-1"
+                disabled={!canSaveTarget}
+              >
+                保存
+              </Button>
+              <span className="text-[11px] text-[var(--notes-text-2)]">
+                现在 {target} 斤，保存后首页和趋势图一起变
+              </span>
+            </form>
+            {targetError ? (
+              <p role="alert" className="mt-2 text-[11px] text-[#C0392B]">
+                {targetError}
+              </p>
+            ) : null}
+          </SectionCard>
+        </div>
+
+        <div className="mt-4">
           <BodyForm today={today} onSubmit={handleSubmit} />
         </div>
 
         <div className="mt-4">
-          <SectionCard title="近 30 天体重" hint={`虚线为 ${TARGET_WEIGHT} 斤目标`}>
-            <WeightChart records={series} />
+          <SectionCard title="近 30 天体重" hint={`虚线为 ${target} 斤目标`}>
+            <WeightChart records={series} target={target} />
           </SectionCard>
         </div>
 

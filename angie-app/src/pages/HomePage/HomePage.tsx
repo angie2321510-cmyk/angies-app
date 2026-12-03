@@ -5,12 +5,12 @@ import { toast } from 'sonner';
 import { useAppData } from '@/store/app-data-context';
 import { addNote } from '@/store/mutations';
 import {
-  TARGET_WEIGHT,
   bodyStats,
   buildTodayTimeline,
   categoryBreakdown,
   countTodayTodo,
   ledgerSummary,
+  readTargetWeight,
   sumMeals,
   weeklyLedger,
   weightSeries,
@@ -44,7 +44,8 @@ export default function HomePage() {
   const week = weeklyLedger(data.ledger, today);
   const categories = categoryBreakdown(data.ledger, 'thisMonth', today);
   const timeline = buildTodayTimeline(data, today);
-  const stats = bodyStats(data.bodyRecords, today);
+  const target = readTargetWeight(data.settings);
+  const stats = bodyStats(data.bodyRecords, today, target);
   const series = weightSeries(data.bodyRecords, today, 30).slice(-14);
   const recentNotes = data.notes
     .slice()
@@ -216,7 +217,7 @@ export default function HomePage() {
         <div className="space-y-4">
           <SectionCard
             title="体重"
-            hint={`目标 ${TARGET_WEIGHT} 斤`}
+            hint={`目标 ${target} 斤`}
             actions={
               <Link to="/body" className="text-[11px] text-muted-foreground hover:text-primary">
                 记录
@@ -236,7 +237,7 @@ export default function HomePage() {
               </span>
             </div>
             <div className="mt-2">
-              <WeightChart records={series} compact />
+              <WeightChart records={series} compact target={target} />
             </div>
           </SectionCard>
 

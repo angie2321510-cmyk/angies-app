@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import BodyPage from '@/pages/BodyPage/BodyPage';
-import { renderPage, seedData } from '@/test/render';
+import { TEST_USER, renderPage, seedData } from '@/test/render';
+import { storageKeyFor } from '@/store/storage';
 import type { IBodyRecord } from '@/lib/types';
 
 const now = new Date();
@@ -143,5 +144,75 @@ describe('P9 身体记录', () => {
 
     await user.type(form().getByLabelText('体重（斤）'), '0');
     expect(form().getByRole('button', { name: '记下' })).toBeDisabled();
+  });
+
+  it('默认目标是 105 斤，保存按钮在没改动时不可点', () => {
+    seedData({ bodyRecords: [rec({ id: 'b1', date: TODAY, weight: 111.5 })] });
+    renderPage(<BodyPage />);
+
+    expect(screen.getByText('目标 105 斤，只看趋势，不追单日波动')).toBeInTheDocument();
+    expect(screen.getByLabelText('目标体重（斤）')).toHaveValue('105');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+  });
+
+  it('改目标体重后距目标、标题和图表提示一起更新，并存进存档', async () => {
+    const user = userEvent.setup();
+    seedData({ bodyRecords: [rec({ id: 'b1', date: TODAY, weight: 111.5 })] });
+    renderPage(<BodyPage />);
+    expect(statValue('距目标')).toContain('还差 6.5 斤');
+
+    const input = screen.getByLabelText('目标体重（斤）');
+    await user.clear(input);
+    await user.type(input, '108.5');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(statValue('距目标')).toContain('还差 3 斤');
+    expect(screen.getByText('目标 108.5 斤，只看趋势，不追单日波动')).toBeInTheDocument();
+    expect(screen.getByText('虚线为 108.5 斤目标')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+
+    const saved = JSON.parse(localStorage.getItem(storageKeyFor(TEST_USER.id)) ?? '{}');
+    expect(saved.settings.targetWeight).toBe(108.5);
+  });
+
+  it('存档里已有的目标体重大于默认值时按存档算', () => {
+    seedData({
+      bodyRecords: [rec({ id: 'b1', date: TODAY, weight: 111 })],
+      settings: { targetWeight: 100 },
+    });
+    renderPage(<BodyPage />);
+
+    expect(screen.getByText('目标 100 斤，只看趋势，不追单日波动')).toBeInTheDocument();
+    expect(statValue('距目标')).toContain('还差 11 斤');
+    expect(screen.getByLabelText('目标体重（斤）')).toHaveValue('100');
+  });
+
+  it('目标体重填了离谱的数字会提示，且不写进存档', async () => {
+    const user = userEvent.setup();
+    seedData({ bodyRecords: [rec({ id: 'b1', date: TODAY, weight: 111 })] });
+    renderPage(<BodyPage />);
+
+    const input = screen.getByLabelText('目标体重（斤）');
+    await user.clear(input);
+    await user.type(input, '5');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('填 30–300 之间的数字');
+    expect(statValue('距目标')).toContain('还差 6 斤');
+    const saved = JSON.parse(localStorage.getItem(storageKeyFor(TEST_USER.id)) ?? '{}');
+    expect(saved.settings.targetWeight).toBeUndefined();
+  });
+
+  it('目标体重填了非数字同样拦住', async () => {
+    const user = userEvent.setup();
+    renderPage(<BodyPage />);
+
+    const input = screen.getByLabelText('目标体重（斤）');
+    await user.clear(input);
+    // 输入框会过滤掉字母，这里直接塞点号验证解析失败
+    await user.type(input, '.');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('填 30–300 之间的数字');
   });
 });

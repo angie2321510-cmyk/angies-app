@@ -12,7 +12,7 @@ import type {
  * EXPORTS: periodTime, groupTodos, countTodayTodo, buildTodayTimeline,
  * sumMeals, last7DaysKcal, mealsBySlot, ledgerInRange, ledgerSummary,
  * categoryBreakdown, weeklyLedger, habitStreak, lastNDays, bodyStats,
- * todayCourses, TargetKcal
+ * todayCourses, TargetKcal, parseTargetWeight, readTargetWeight
  */
 
 /** 目标区间（千卡） */
@@ -326,13 +326,34 @@ export function habitStreak(habit: IHabit, today: string): number {
 
 export const TARGET_WEIGHT = 105;
 
+/** 目标体重允许的范围（斤），超出就当输入无效 */
+export const TARGET_WEIGHT_MIN = 30;
+export const TARGET_WEIGHT_MAX = 300;
+
+/** 把输入收敛成合法目标体重；不合法返回 null（表单用它做校验） */
+export function parseTargetWeight(value: unknown): number | null {
+  const num = typeof value === 'number' ? value : Number(String(value ?? '').trim());
+  if (!Number.isFinite(num)) return null;
+  if (num < TARGET_WEIGHT_MIN || num > TARGET_WEIGHT_MAX) return null;
+  return Math.round(num * 10) / 10;
+}
+
+/** 从存档 settings 里读目标体重；没设过或存坏了都回落到默认 105 */
+export function readTargetWeight(settings: Record<string, unknown>): number {
+  return parseTargetWeight(settings?.targetWeight) ?? TARGET_WEIGHT;
+}
+
 export interface BodyStats {
   current: number | null;
   gapToTarget: number | null;
   weekDelta: number | null;
 }
 
-export function bodyStats(records: IBodyRecord[], today: string): BodyStats {
+export function bodyStats(
+  records: IBodyRecord[],
+  today: string,
+  targetWeight: number = TARGET_WEIGHT,
+): BodyStats {
   if (records.length === 0) {
     return { current: null, gapToTarget: null, weekDelta: null };
   }
@@ -343,7 +364,7 @@ export function bodyStats(records: IBodyRecord[], today: string): BodyStats {
   const baseline = before.length > 0 ? before[before.length - 1] : null;
   return {
     current: latest.weight,
-    gapToTarget: Math.round((latest.weight - TARGET_WEIGHT) * 10) / 10,
+    gapToTarget: Math.round((latest.weight - targetWeight) * 10) / 10,
     weekDelta: baseline
       ? Math.round((latest.weight - baseline.weight) * 10) / 10
       : null,

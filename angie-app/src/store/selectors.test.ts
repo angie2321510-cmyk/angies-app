@@ -12,6 +12,8 @@ import {
   ledgerInRange,
   ledgerSummary,
   periodTime,
+  parseTargetWeight,
+  readTargetWeight,
   sumMeals,
   todayCourses,
   weeklyLedger,
@@ -249,5 +251,34 @@ describe('P1 习惯与身体统计', () => {
       gapToTarget: null,
       weekDelta: null,
     });
+  });
+
+  it('距目标跟着传入的目标体重走', () => {
+    const records = [
+      { id: 'b1', date: TODAY, weight: 111, waist: null, hip: null, thigh: null, arm: null },
+    ];
+    expect(bodyStats(records, TODAY, 108).gapToTarget).toBe(3);
+    expect(bodyStats(records, TODAY, 111).gapToTarget).toBe(0);
+    expect(bodyStats(records, TODAY, 112).gapToTarget).toBe(-1);
+  });
+
+  it('目标体重只收 30–300 之间的数，允许一位小数', () => {
+    expect(parseTargetWeight('105')).toBe(105);
+    expect(parseTargetWeight('108.5')).toBe(108.5);
+    expect(parseTargetWeight(' 104.26 ')).toBe(104.3);
+    expect(parseTargetWeight(30)).toBe(30);
+    expect(parseTargetWeight(300)).toBe(300);
+    expect(parseTargetWeight('29.9')).toBeNull();
+    expect(parseTargetWeight('301')).toBeNull();
+    expect(parseTargetWeight('')).toBeNull();
+    expect(parseTargetWeight('abc')).toBeNull();
+    expect(parseTargetWeight(undefined)).toBeNull();
+  });
+
+  it('存档里没有或存坏的目标体重回落到 105', () => {
+    expect(readTargetWeight({})).toBe(105);
+    expect(readTargetWeight({ targetWeight: 'oops' })).toBe(105);
+    expect(readTargetWeight({ targetWeight: -3 })).toBe(105);
+    expect(readTargetWeight({ targetWeight: '102.5' })).toBe(102.5);
   });
 });
