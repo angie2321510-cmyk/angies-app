@@ -21,17 +21,19 @@ export default function SectionCard({
   return (
     <section
       className={cn(
-        'rounded-lg border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.02)]',
+        'overflow-hidden rounded-[10px] border border-[var(--notes-sep)] bg-[var(--card)]',
         className,
       )}
     >
       {title ? (
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-[13px] font-semibold tracking-wide text-foreground">{title}</h2>
-            {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--notes-sep)] px-4 py-2.5">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h2 className="truncate text-[13px] font-semibold text-[var(--notes-text)]">{title}</h2>
+            {hint ? (
+              <span className="shrink-0 text-[11px] text-[var(--notes-text-2)]">{hint}</span>
+            ) : null}
           </div>
-          {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
+          {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
         </div>
       ) : null}
       <div className={cn('p-4', bodyClassName)}>{children}</div>

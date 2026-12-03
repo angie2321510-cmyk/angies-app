@@ -12,15 +12,17 @@ export default function EmptyState({ title, description, action, className }: Em
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-4 py-10 text-center',
+        'flex flex-col items-center justify-center gap-1 px-4 py-12 text-center',
         className,
       )}
     >
-      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="text-[14px] font-medium text-[var(--notes-text)]">{title}</p>
       {description ? (
-        <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">{description}</p>
+        <p className="max-w-sm text-[12px] leading-relaxed text-[var(--notes-text-2)]">
+          {description}
+        </p>
       ) : null}
-      {action ? <div className="mt-2">{action}</div> : null}
+      {action ? <div className="mt-2.5">{action}</div> : null}
     </div>
   );
 }

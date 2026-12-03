@@ -12,22 +12,25 @@ interface StatCardProps {
 export default function StatCard({ label, value, hint, tone = 'default', onClick }: StatCardProps) {
   const content = (
     <>
-      <p className="text-[11px] tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[11px] tracking-wide text-[var(--notes-text-2)]">{label}</p>
       <p
         className={cn(
-          'mt-1.5 text-[22px] font-semibold leading-none tabular-nums',
-          tone === 'warning' ? 'text-warning' : 'text-foreground',
+          'mt-1.5 text-[24px] font-semibold leading-none tracking-tight tabular-nums',
+          tone === 'warning' ? 'text-[var(--warning)]' : 'text-[var(--notes-text)]',
         )}
       >
         {value}
       </p>
-      {hint ? <p className="mt-1.5 text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-[11px] text-[var(--notes-text-2)]">{hint}</p> : null}
     </>
   );
 
+  const base =
+    'rounded-[10px] border border-[var(--notes-sep)] bg-[var(--card)] px-4 py-3.5 text-left';
+
   if (!onClick) {
     return (
-      <div data-stat={label} className="rounded-lg border border-border bg-card px-4 py-3.5">
+      <div data-stat={label} className={base}>
         {content}
       </div>
     );
@@ -38,7 +41,7 @@ export default function StatCard({ label, value, hint, tone = 'default', onClick
       type="button"
       data-stat={label}
       onClick={onClick}
-      className="rounded-lg border border-border bg-card px-4 py-3.5 text-left transition-colors hover:border-primary/40 hover:bg-secondary/60"
+      className={cn(base, 'transition-colors hover:bg-[var(--notes-hover)]')}
     >
       {content}
     </button>
