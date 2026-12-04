@@ -8,8 +8,12 @@ import tailwindcss from '@tailwindcss/vite';
 // 构建期环境变量（托管构建时由部署链路自动注入；本地开发不需要，缺省回退）：
 //   MIAODA_CLIENT_BASE_PATH     应用路由根目录，如 /app/app_xxx
 //   MIAODA_RESOURCE_CDN_PREFIX  JS/CSS 静态资源 CDN 前缀
-const basePath = process.env.MIAODA_CLIENT_BASE_PATH || '/';
+const basePath = process.env.PAGES_BASE || process.env.MIAODA_CLIENT_BASE_PATH || '/';
 const cdnPrefix = process.env.MIAODA_RESOURCE_CDN_PREFIX;
+
+// GitHub Pages 静态托管：PAGES_BUILD=1 时输出普通 dist/（不做妙搭的产物分层）
+// PAGES_BASE 用来指定仓库子路径，例如 /angie-app/
+const pagesBuild = process.env.PAGES_BUILD === '1';
 
 // 产物分层：vite 原生产物（dist/client，中间产物，整理后删除）→ 妙搭托管产物结构：
 //   dist/output/           index.html + public 同源资源 + routes.json（走应用权限校验）
@@ -100,9 +104,13 @@ function collectRoutePaths(srcDir: string): string[] {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), miaodaOutputPlugin(), sparkJsonPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(pagesBuild ? [] : [miaodaOutputPlugin(), sparkJsonPlugin()]),
+  ],
   // 生产构建：JS/CSS 引用带 CDN 前缀（无 CDN 时退回 base path）；dev 恒为 /
-  base: command === 'build' ? cdnPrefix || basePath : '/',
+  base: command === 'build' ? (pagesBuild ? basePath : cdnPrefix || basePath) : '/',
   define: {
     // 路由 basename 与资源前缀解耦，单独注入
     'import.meta.env.MIAODA_CLIENT_BASE_PATH': JSON.stringify(basePath),
@@ -113,6 +121,6 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: 'dist/client',
+    outDir: pagesBuild ? 'dist' : 'dist/client',
   },
 }));
