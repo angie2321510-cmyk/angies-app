@@ -1,4 +1,5 @@
 import { createEmptyData } from '@/store/mutations';
+import { normalizeTodos } from '@/lib/reminders';
 import type { IAppData } from '@/lib/types';
 
 /**
@@ -87,6 +88,8 @@ export function loadData(userId: string): LoadResult {
         record[field] = [];
       }
     }
+    // 老待办没有 reminders 字段，这里补齐，页面里不用到处判空
+    data.todos = normalizeTodos(data.todos);
     return { data, recovered: false };
   } catch {
     return { data: createEmptyData(), recovered: true };
@@ -168,6 +171,7 @@ export function parseImport(text: string): IAppData {
     version: 1,
     settings: (obj.settings as Record<string, unknown>) ?? {},
   };
+  data.todos = normalizeTodos(data.todos);
   return data;
 }
 

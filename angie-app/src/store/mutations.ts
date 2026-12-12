@@ -16,12 +16,15 @@ import type {
   IStudyPlan,
   StudyPlanInput,
   ITodo,
+  ReminderInput,
   TodoInput,
 } from '@/lib/types';
 import { newId } from '@/lib/id';
+import { makeReminder, snoozeReminder } from '@/lib/reminders';
 
 /**
  * EXPORTS: createEmptyData, addTodo, updateTodo, toggleTodo, removeTodo,
+ * addReminder, replaceReminder, removeReminder, clearReminders, snoozeTodoReminder,
  * findCourseAt, upsertCourse, removeCourse, addStudyPlan, updateStudyPlan,
  * toggleStudyPlan, removeStudyPlan, addNote, updateNote, removeNote,
  * addLedgerEntry, updateLedgerEntry, removeLedgerEntry, addMeal, updateMeal,
@@ -53,15 +56,23 @@ export function createEmptyData(): IAppData {
 
 /* ---------------- 待办 ---------------- */
 
-export function addTodo(data: IAppData, input: TodoInput, now?: string): IAppData {
+export function addTodo(
+  data: IAppData,
+  input: TodoInput,
+  now?: string,
+  reminders: ReminderInput[] = [],
+): IAppData {
+  const stamp = nowIso(now);
   const todo: ITodo = {
     id: newId(),
     title: input.title.trim(),
     dueDate: input.dueDate,
     category: input.category,
     done: false,
-    createdAt: nowIso(now),
+    createdAt: stamp,
     completedAt: null,
+    // 新建时就能顺手挂一条提醒，省得建完再点一次
+    reminders: reminders.map((r) => makeReminder(r, Date.parse(stamp))),
   };
   return { ...data, todos: [todo, ...data.todos] };
 }
@@ -91,7 +102,13 @@ export function toggleTodo(data: IAppData, id: string, now?: string): IAppData {
     ...data,
     todos: data.todos.map((t) =>
       t.id === id
-        ? { ...t, done: !t.done, completedAt: t.done ? null : stamp }
+        ? {
+            ...t,
+            done: !t.done,
+            completedAt: t.done ? null : stamp,
+            // 标记完成时，所有没响的提醒一起取消，避免做完还来吵
+            reminders: !t.done ? [] : t.reminders,
+          }
         : t,
     ),
   };
@@ -99,6 +116,94 @@ export function toggleTodo(data: IAppData, id: string, now?: string): IAppData {
 
 export function removeTodo(data: IAppData, id: string): IAppData {
   return { ...data, todos: data.todos.filter((t) => t.id !== id) };
+}
+
+/* ---------------- 待办提醒 ---------------- */
+
+/** 给某条待办补一条提醒 */
+export function addReminder(
+  data: IAppData,
+  todoId: string,
+  input: ReminderInput,
+  now?: string,
+): IAppData {
+  const at = Date.parse(nowIso(now));
+  return {
+    ...data,
+    todos: data.todos.map((t) =>
+      t.id === todoId
+        ? { ...t, reminders: [...(t.reminders ?? []), makeReminder(input, at)] }
+        : t,
+    ),
+  };
+}
+
+/**
+ * 改提醒时间：旧实例直接换掉，新实例重新排期。
+ * 不做「原地改 triggerAt」，这样不会出现新旧两条同时存在。
+ */
+export function replaceReminder(
+  data: IAppData,
+  todoId: string,
+  reminderId: string,
+  input: ReminderInput,
+  now?: string,
+): IAppData {
+  const at = Date.parse(nowIso(now));
+  return {
+    ...data,
+    todos: data.todos.map((t) =>
+      t.id === todoId
+        ? {
+            ...t,
+            reminders: (t.reminders ?? []).map((r) =>
+              r.id === reminderId ? makeReminder(input, at) : r,
+            ),
+          }
+        : t,
+    ),
+  };
+}
+
+export function removeReminder(data: IAppData, todoId: string, reminderId: string): IAppData {
+  return {
+    ...data,
+    todos: data.todos.map((t) =>
+      t.id === todoId
+        ? { ...t, reminders: (t.reminders ?? []).filter((r) => r.id !== reminderId) }
+        : t,
+    ),
+  };
+}
+
+export function clearReminders(data: IAppData, todoId: string): IAppData {
+  return {
+    ...data,
+    todos: data.todos.map((t) => (t.id === todoId ? { ...t, reminders: [] } : t)),
+  };
+}
+
+/** 通知上的「稍后提醒」 */
+export function snoozeTodoReminder(
+  data: IAppData,
+  todoId: string,
+  reminderId: string,
+  now?: string,
+): IAppData {
+  const at = Date.parse(nowIso(now));
+  return {
+    ...data,
+    todos: data.todos.map((t) =>
+      t.id === todoId
+        ? {
+            ...t,
+            reminders: (t.reminders ?? []).map((r) =>
+              r.id === reminderId ? snoozeReminder(r, at) : r,
+            ),
+          }
+        : t,
+    ),
+  };
 }
 
 /* ---------------- 课程 ---------------- */

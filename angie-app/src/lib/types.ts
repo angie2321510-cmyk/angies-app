@@ -1,4 +1,5 @@
-// EXPORTS: ITodo, TodoCategory, TodoInput, ICourse, CourseColor, IStudyPlan, INote, NoteCategory,
+// EXPORTS: ITodo, TodoCategory, TodoInput, RepeatRule, ReminderStatus, IReminder, ReminderInput,
+// ICourse, CourseColor, IStudyPlan, INote, NoteCategory,
 // LedgerType, ExpenseCategory, IncomeCategory, ILedgerEntry, MealSlot, IMeal, IHabit, IBodyRecord,
 // IFocusTask, PomodoroDurations, DEFAULT_POMODORO, IPomodoroRecord, IAppData
 
@@ -20,6 +21,52 @@ export const TODO_CATEGORIES: string[] = [
   '其他',
 ];
 
+/**
+ * 重复规则。weekdays 用 1..7（周一为 1），month 用 1..12。
+ * 只描述"下一次什么时候"，不含结束条件——待办一完成，提醒就整体取消。
+ */
+export type RepeatRule =
+  | { type: 'none' }
+  | { type: 'daily' }
+  | { type: 'weekly'; weekdays: number[] }
+  | { type: 'monthly'; day: number }
+  | { type: 'yearly'; month: number; day: number };
+
+/** 一条提醒实例的状态；scheduled 与 snoozed 才会响 */
+export type ReminderStatus =
+  | 'scheduled'
+  | 'fired'
+  | 'dismissed'
+  | 'snoozed'
+  | 'missed'
+  | 'cancelled';
+
+export interface IReminder {
+  id: ID;
+  /** UTC 毫秒。提前量已经算进去了：这是真正响铃的时刻 */
+  triggerAt: number;
+  repeat: RepeatRule;
+  /** 提前量（分钟）：0 / 5 / 30 / 60 / 1440；只用于回推"原定几点" */
+  offsetMinutes: number;
+  channel: 'local';
+  status: ReminderStatus;
+  createdAt: number;
+  /** 最近一次真正响过的时刻，重复提醒靠它显示"上次响过" */
+  firedAt: number | null;
+  /** 仅 snoozed 时有值 */
+  snoozeUntil: number | null;
+  /** 最近一次被判定为错过的时刻；统计"你有 N 条错过"用 */
+  missedAt: number | null;
+}
+
+export interface ReminderInput {
+  /** 期望响铃的基准时间（UTC 毫秒），提前量会从这个时间往前减 */
+  baseAt: number;
+  repeat?: RepeatRule;
+  offsetMinutes?: number;
+  channel?: 'local';
+}
+
 export interface ITodo {
   id: ID;
   title: string;
@@ -28,6 +75,8 @@ export interface ITodo {
   done: boolean;
   createdAt: string;
   completedAt: string | null;
+  /** 0~N 条提醒；老待办没有这个字段，读取时补成空数组 */
+  reminders?: IReminder[];
 }
 
 export interface TodoInput {
