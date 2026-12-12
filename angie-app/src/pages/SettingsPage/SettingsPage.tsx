@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
-import { Download, LogOut, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BellRing, Download, LogOut, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { useAppData } from '@/store/app-data-context';
 import { downloadBackup, parseImport } from '@/store/storage';
+import { askNotifyPermission, notifyState } from '@/lib/notify';
+import type { NotifyState } from '@/lib/notify';
 import PageHeader from '@/components/common/PageHeader';
 import SectionCard from '@/components/common/SectionCard';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
@@ -19,6 +21,14 @@ export default function SettingsPage() {
   const [pending, setPending] = useState<IAppData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [permission, setPermission] = useState<NotifyState>(() => notifyState());
+
+  // 别的标签页改过权限时，切回来能同步一次
+  useEffect(() => {
+    const sync = () => setPermission(notifyState());
+    window.addEventListener('focus', sync);
+    return () => window.removeEventListener('focus', sync);
+  }, []);
 
   const handleExport = () => {
     const name = downloadBackup(data);
@@ -133,6 +143,63 @@ export default function SettingsPage() {
               导入失败：{error}。当前数据没有改动。
             </p>
           ) : null}
+        </SectionCard>
+      </div>
+
+      <div className="mt-4">
+        <SectionCard title="提醒权限" hint="浏览器通知">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                <BellRing className="h-3.5 w-3.5" strokeWidth={1.7} />
+                通知权限：
+                <span className={permission === 'granted' ? 'text-primary' : 'text-muted-foreground'}>
+                  {permission === 'granted'
+                    ? '已允许'
+                    : permission === 'denied'
+                      ? '已被拒绝'
+                      : permission === 'unsupported'
+                        ? '当前环境不支持'
+                        : '还没设置'}
+                </span>
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                {permission === 'granted'
+                  ? '到点会弹系统通知，点一下就能跳到那条待办。'
+                  : permission === 'denied'
+                    ? '浏览器已经拒绝过通知，网页里没法再弹申请。请点地址栏左边的锁或齿轮图标 →「网站设置」→ 通知 → 允许，然后刷新页面。'
+                    : permission === 'unsupported'
+                      ? '这个浏览器没有通知能力，提醒只在页面打开时用页面内提示代替。'
+                      : '第一次在待办里保存提醒时会问你要不要允许，不会一打开就弹。'}
+              </p>
+            </div>
+            {permission === 'default' ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-9"
+                onClick={() => {
+                  void askNotifyPermission().then((next) => {
+                    setPermission(next);
+                    if (next === 'granted') toast.success('通知已允许');
+                    else if (next === 'denied') toast.error('浏览器拒绝了通知权限');
+                  });
+                }}
+              >
+                允许通知
+              </Button>
+            ) : null}
+          </div>
+
+          {permission === 'denied' ? (
+            <p className="mt-2 rounded-md bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+              提醒可能无法送达：系统不会弹出通知，只会在页面里提示。
+            </p>
+          ) : null}
+
+          <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+            浏览器完全关掉的时候不会响（网页没有后台唤醒的能力）。下次打开会汇总「你有 N 条错过的提醒」，不会静默丢掉。
+          </p>
         </SectionCard>
       </div>
 

@@ -31,11 +31,17 @@ export default function ReminderCenter() {
   const navigate = useNavigate();
 
   const dataRef = useRef(data);
-  dataRef.current = data;
   const commitRef = useRef(commit);
-  commitRef.current = commit;
   const sentRef = useRef<Set<string>>(new Set());
   const startedRef = useRef(false);
+
+  // 定时器里要读到最新的数据和 commit，又不想因为它们变化就重建定时器
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+  useEffect(() => {
+    commitRef.current = commit;
+  }, [commit]);
 
   const pump = useCallback(
     (now: number, withSweep: boolean) => {

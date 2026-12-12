@@ -1,9 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { BellRing, Clock } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppData } from '@/store/app-data-context';
-import { addTodo, removeTodo, toggleTodo, updateTodo } from '@/store/mutations';
+import {
+  addReminder,
+  addTodo,
+  removeReminder,
+  removeTodo,
+  replaceReminder,
+  snoozeTodoReminder,
+  toggleTodo,
+  updateTodo,
+} from '@/store/mutations';
 import { countTodayTodo, groupTodos } from '@/store/selectors';
-import type { ITodo, TodoCategory, TodoInput } from '@/lib/types';
+import type { ITodo, ReminderInput, TodoCategory, TodoInput } from '@/lib/types';
 import { TODO_CATEGORIES } from '@/lib/types';
 import { readCategories, removeCategory, renameCategory } from '@/lib/categories';
 import PageHeader from '@/components/common/PageHeader';
@@ -37,6 +48,10 @@ interface GroupBlockProps {
   onToggle: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Pick<ITodo, 'title' | 'dueDate' | 'category'>>) => void;
   onDelete: (todo: ITodo) => void;
+  onAddReminder: (id: string, input: ReminderInput) => void;
+  onReplaceReminder: (id: string, reminderId: string, input: ReminderInput) => void;
+  onRemoveReminder: (id: string, reminderId: string) => void;
+  highlightId: string | null;
 }
 
 function GroupBlock({
@@ -48,6 +63,10 @@ function GroupBlock({
   onToggle,
   onUpdate,
   onDelete,
+  onAddReminder,
+  onReplaceReminder,
+  onRemoveReminder,
+  highlightId,
 }: GroupBlockProps) {
   if (items.length === 0) return null;
   return (
@@ -72,6 +91,10 @@ function GroupBlock({
           onToggle={() => onToggle(todo.id)}
           onUpdate={(patch) => onUpdate(todo.id, patch)}
           onDelete={() => onDelete(todo)}
+          onAddReminder={(input) => onAddReminder(todo.id, input)}
+          onReplaceReminder={(reminderId, input) => onReplaceReminder(todo.id, reminderId, input)}
+          onRemoveReminder={(reminderId) => onRemoveReminder(todo.id, reminderId)}
+          highlight={highlightId === todo.id}
         />
       ))}
     </div>
@@ -83,6 +106,48 @@ export default function TodoPage() {
   const [tab, setTab] = useState<TabKey>('open');
   const [filter, setFilter] = useState<FilterKey>('全部');
   const [pendingDelete, setPendingDelete] = useState<ITodo | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // 从通知点进来时带 ?focus=<todoId>：滚到那一行并短暂高亮
+  const focusId = searchParams.get('focus');
+  const focusTodo = focusId ? (data.todos.find((t) => t.id === focusId) ?? null) : null;
+  const highlightId = focusId;
+
+  useEffect(() => {
+    if (!focusId) return;
+    // 那条可能在「已完成」里，也可能被类别筛选挡住，先放开
+    const target = data.todos.find((t) => t.id === focusId);
+    const scroll = () => {
+      const el = document.getElementById(`todo-${focusId}`);
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center' });
+    };
+    const raf = window.requestAnimationFrame(() => {
+      setFilter('全部');
+      if (target) setTab(target.done ? 'done' : 'open');
+      window.requestAnimationFrame(scroll);
+    });
+    // 高亮结束就把参数拿掉，免得刷新后还在闪
+    const timer = window.setTimeout(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('focus');
+          return next;
+        },
+        { replace: true },
+      );
+    }, 2600);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [focusId, data.todos, setSearchParams]);
+
+  const clearFocus = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('focus');
+    setSearchParams(next, { replace: true });
+  };
 
   const categories = readCategories(data.settings, SETTINGS_KEY, TODO_CATEGORIES);
   const activeFilter = filter === '全部' || categories.includes(filter) ? filter : '全部';
@@ -217,6 +282,14 @@ export default function TodoPage() {
                     onToggle={(id) => commit((d) => toggleTodo(d, id))}
                     onUpdate={(id, patch) => commit((d) => updateTodo(d, id, patch))}
                     onDelete={setPendingDelete}
+                    onAddReminder={(id, input) => commit((d) => addReminder(d, id, input))}
+                    onReplaceReminder={(id, reminderId, input) =>
+                      commit((d) => replaceReminder(d, id, reminderId, input))
+                    }
+                    onRemoveReminder={(id, reminderId) =>
+                      commit((d) => removeReminder(d, id, reminderId))
+                    }
+                    highlightId={highlightId}
                   />
                 ))
               )
@@ -232,6 +305,14 @@ export default function TodoPage() {
                   onToggle={() => commit((d) => toggleTodo(d, todo.id))}
                   onUpdate={(patch) => commit((d) => updateTodo(d, todo.id, patch))}
                   onDelete={() => setPendingDelete(todo)}
+                  onAddReminder={(input) => commit((d) => addReminder(d, todo.id, input))}
+                  onReplaceReminder={(reminderId, input) =>
+                    commit((d) => replaceReminder(d, todo.id, reminderId, input))
+                  }
+                  onRemoveReminder={(reminderId) =>
+                    commit((d) => removeReminder(d, todo.id, reminderId))
+                  }
+                  highlight={highlightId === todo.id}
                 />
               ))
             )}
@@ -243,10 +324,59 @@ export default function TodoPage() {
           description={`今天到期 ${todayStat.total} 件，已完成 ${todayStat.done} 件`}
         />
 
+        {focusTodo && (
+          <div
+            className="mt-3 flex flex-wrap items-center gap-2 rounded-[9px] bg-[var(--notes-blue-bg)] px-3 py-2 text-[13px]"
+            role="status"
+            aria-label="提醒操作"
+          >
+            <BellRing className="size-4 shrink-0 text-[var(--notes-blue)]" />
+            <span className="min-w-0 flex-1 truncate text-[var(--notes-text)]">
+              「{focusTodo.title}」到点了
+            </span>
+            {focusTodo.reminders?.[0] ? (
+              <button
+                type="button"
+                className="flex items-center gap-1 rounded-[6px] px-2 py-1 text-[12px] text-[var(--notes-blue)] hover:bg-[var(--card)]"
+                onClick={() => {
+                  const reminderId = focusTodo.reminders?.[0]?.id;
+                  if (!reminderId) return;
+                  commit((d) => snoozeTodoReminder(d, focusTodo.id, reminderId));
+                  toast.success('好，10 分钟后再提醒你');
+                  clearFocus();
+                }}
+              >
+                <Clock className="size-3.5" />
+                稍后 10 分钟
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="rounded-[6px] px-2 py-1 text-[12px] text-[var(--notes-blue)] hover:bg-[var(--card)]"
+              onClick={() => {
+                commit((d) => toggleTodo(d, focusTodo.id));
+                toast.success('已标完成');
+                clearFocus();
+              }}
+            >
+              完成
+            </button>
+            <button
+              type="button"
+              className="rounded-[6px] px-2 py-1 text-[12px] text-[var(--notes-text-2)] hover:bg-[var(--card)]"
+              onClick={clearFocus}
+            >
+              知道了
+            </button>
+          </div>
+        )}
+
         <TodoForm
           today={today}
           categories={categories}
-          onAdd={(input: TodoInput) => commit((d) => addTodo(d, input))}
+          onAdd={(input: TodoInput, reminder?: ReminderInput) =>
+            commit((d) => addTodo(d, input, undefined, reminder ? [reminder] : []))
+          }
         />
 
         <div className="mt-4">

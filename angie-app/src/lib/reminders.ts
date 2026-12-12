@@ -6,7 +6,7 @@ import { newId } from '@/lib/id';
  * reminderBaseAt, nextOccurrence, makeReminder, fireReminder, snoozeReminder,
  * wakeSnoozed, missReminder, isReminderDue, isReminderOverdue, repeatLabel,
  * formatReminderTime, normalizeTodos, runDueReminders, sweepMissed, countMissedSince,
- * DueReminder
+ * toLocalInputValue, fromLocalInputValue, DueReminder
  */
 
 const MINUTE = 60 * 1000;
@@ -313,3 +313,25 @@ export function countMissedSince(data: IAppData, ackAt: number): number {
   }
   return count;
 }
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/** 转成 <input type="datetime-local"> 认识的本地时间字符串 */
+export function toLocalInputValue(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** 反过来：按本地时区解析，不走 UTC */
+export function fromLocalInputValue(value: string): number | null {
+  if (!value) return null;
+  const [datePart, timePart] = value.split('T');
+  if (!datePart || !timePart) return null;
+  const [y, m, d] = datePart.split('-').map(Number);
+  const [hh, mm] = timePart.split(':').map(Number);
+  if ([y, m, d, hh, mm].some((n) => Number.isNaN(n))) return null;
+  return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+}
+
