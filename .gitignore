@@ -1,0 +1,25 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+*.swp
+*.orig
+.DS_Store
+Thumbs.db
+
+# 内部资料，不随代码公开
+部署到GitHub步骤.md
+angie-app/.github/
