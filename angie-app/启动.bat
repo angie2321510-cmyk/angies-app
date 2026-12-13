@@ -5,7 +5,7 @@ cd /d "%~dp0"
 color 0F
 
 set "NODE_DIR="
-set "FALLBACK=C:\Users\ll_36\AppData\Local\Doubao\User Data\sandbox_runtime\bases\c98c5042338ed152c6f10ecd8591889f\node"
+set "FALLBACK=%LOCALAPPDATA%\Doubao\User Data\sandbox_runtime\bases\c98c5042338ed152c6f10ecd8591889f\node"
 
 rem ── 1. 系统 PATH 里有 node 就直接用
 where node >nul 2>nul

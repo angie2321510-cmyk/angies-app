@@ -8,7 +8,7 @@
 | 计划版本 | v1.0                                                                           |
 | 目标   | 按 PRD 交付一个可在本机浏览器完整使用的本地应用                                                     |
 | 技术栈  | React + Vite + TypeScript + Tailwind CSS + shadcn/ui + react-router + Recharts |
-| 工程目录 | `C:\Users\ll_36\Doubao\chats\2026-12-03\new-chat\angie-app`                    |
+| 工程目录 | `angie-app/`（仓库根目录下的子目录）                                            |
 | 数据存储 | 浏览器 localStorage，单键 `angie-app:v1`                                             |
 
 
@@ -433,7 +433,7 @@ angie-app/
 
 
 
-1. `cd C:\Users\ll_36\Doubao\chats\2026-12-03\new-chat` → 执行脚手架初始化，工程名 `angie-app`。目录必须事先不存在。
+1. `cd <仓库根目录>` → 执行脚手架初始化，工程名 `angie-app`。目录必须事先不存在。
 
 2. 读一次路由注册文件与主题变量文件，其余模板文件按约定不逐个打开。
 
