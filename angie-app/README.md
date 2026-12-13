@@ -1,105 +1,378 @@
-# 项目技术规范
+# 我的工作与生活 · angie-app
 
-## 技术栈
+一个**纯本地**的生活记录 Web 应用。待办、课表、学习计划、灵感、账目、饮食热量、习惯打卡、体重围度，全放在同一个界面里；不注册云账号、不上传数据，所有记录只存在你这台电脑的浏览器里。
 
-- 前端: React 19 + TypeScript
-- 样式: Tailwind CSS v4
-- UI 组件: shadcn/ui `import { Button } from "@/components/ui/button";`
-- 图标: lucide-react `import { SearchIcon } from "lucide-react";`
-- 图表: echarts-for-react `import ReactECharts from "echarts-for-react";`
-- 动画: framer-motion `import { motion } from "framer-motion";`
-- 路由: react-router-dom `import { Link, useNavigate } from "react-router-dom";`
+技术栈：React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + shadcn/ui + react-router 7，图表用 ECharts / Recharts，数据层是 localStorage。
 
 ---
 
-## 目录结构
+## 一、这个项目解决什么问题
+
+学生日常的麻烦不是"没有工具"，而是**工具太多、每个都要单独维护一遍**：
+
+| 原来怎么做 | 麻烦在哪 |
+|---|---|
+| 纸质/手机备忘录写待办 | 记下来了，到点还是想不起来；做完的、没做的混在一起 |
+| 教务系统查课表 + 另开文档写学习计划 | 课表和"今天要学什么"分开看，计划常常落空 |
+| 随手记的灵感散在聊天记录、便签里 | 找不回来，也不知道当时想干嘛 |
+| 记账 App 要注册账号、看广告、数据在别人服务器 | 只是想知道"这个月钱花哪了"，不想交出隐私 |
+| 薄荷一类的热量 App | 主食在食堂、外卖在美团，记起来太重，坚持不了几天 |
+| 体重只靠感觉 | 没有曲线，看不出趋势，只能焦虑 |
+
+这个项目把它们合成一个页面，并且守三条底线：
+
+1. **数据不出本机**：没有后端、没有账号服务器，浏览器 localStorage 就是数据库，随时能导出 JSON 备份带走。
+2. **不为了记录而记录**：首页只回答四件事——今天几件事要做、今天吃了多少、今天打卡了没、这个月还剩多少钱。
+3. **该提醒的时候真的来找你**：待办能挂 0~N 条提醒，到点弹系统通知，点通知直接跳到那一条。
+
+---
+
+## 二、主要功能
+
+### 页面一览
+
+| 路由 | 页面 | 干什么 |
+|---|---|---|
+| `/` | 首页 | 今日待办、今日热量、今日打卡、本月结余 + 今日计划、快速备忘、本周收支、体重趋势、今日课程 |
+| `/todo` | 待办 | 新建/编辑/勾完成/删除，按逾期·今天·本周·以后自动分组，自定义分类，**到点提醒** |
+| `/focus` | 陪伴学习 | 番茄钟（默认 25/5/15 分钟，满 4 个进长休息）、任务清单（每项预计几个番茄）、蜡笔小新陪伴动画、今日/累计专注统计 |
+| `/schedule` | 课程与计划 | 周课表（7 天 × 8 节，6 种配色）、按日期排学习计划并标预计分钟 |
+| `/notes` | 灵感记 | 一句话速记，分类可增删改（默认：论文 idea / 自媒体选题 / 未分类） |
+| `/ledger` | 记账 | 收入·支出，分类统计条、本月结余、本周收支 |
+| `/diet` | 饮食 | 内置 207 条食物库（10 个分组，按每 100 克大卡），早餐/午餐/晚餐/加餐，可手填，目标区间可改（默认 1200–1450 千卡） |
+| `/habits` | 习惯 | 自定义习惯 + 今日打卡，连续天数按昨天有没有打卡顺延，下方是最近 14 天细条 |
+| `/body` | 身体 | 体重/腰围/臀围/大腿/手臂，体重曲线、目标体重（默认 105 斤）、距目标差多少 |
+| `/settings` | 设置 | 当前账号、数据量统计、JSON 备份与恢复、提醒权限、导出到系统日历 |
+| `/login`、`/register` | 登录/注册 | 本地账号，用于把不同人的数据分开存 |
+
+### 待办提醒（重点功能）
+
+- 一条待办可挂 **0~N 条**提醒，每条独立设置：提醒时间、提前量（准时 / 5 分钟 / 30 分钟 / 1 小时 / 1 天）、重复规则（不重复 / 每天 / 每周指定周几 / 每月指定日 / 每年）。
+- 新建时顺手设；已有待办点铃铛改；改了时间旧提醒自动作废，**不会重复响**。
+- 到点弹系统通知，文案是「该去做「买菜」了」，点通知 → 打开应用 → 滚动定位并高亮那条待办，页面上还给你「完成 / 稍后 10 分钟 / 知道了」。
+- 待办被勾完成或删除，它名下所有没响的提醒一起取消。
+- 浏览器关掉期间错过的提醒，下次打开汇总成「你有 N 条错过的提醒」，不静默丢弃。
+- 通知权限被拒绝时，设置页明确写「提醒可能无法送达」并给出改权限的路径；权限只在**第一次保存提醒**时申请，不会一打开就弹。
+- 想把提醒交给操作系统：设置页可导出 `.ics`，双击导入 Outlook / 手机日历，浏览器开不开都能响。
+
+### 能力边界（不夸大）
+
+| 状态 | 到点会不会响 |
+|---|---|
+| 页面在前台 | 会，通常 1~5 秒内 |
+| 页面在后台标签 / 窗口最小化 | 会，但浏览器会节流定时器，**可能晚 1 分钟左右** |
+| 浏览器完全退出 | **不会**。下次打开补一次汇总；要"关掉也响"请导出 `.ics` 交给系统日历 |
+| 系统时间被手动改过、跨时区 | 会被当成一次「时钟跳变」重新扫描，按新的本地时间继续；重复提醒不会补响历史那几次 |
+
+---
+
+## 三、安装方法
+
+### 环境要求
+
+- Windows 10/11（macOS / Linux 也能跑，只是没有随附的 `启动.bat`）
+- Node.js **20.19+ 或 22.12+**（Vite 8 的最低要求，推荐装 LTS）
+- 浏览器：Chrome / Edge（系统通知只有在这两个上验证过）
+
+### 方式 A：双击启动（推荐，日常就用这个）
+
+1. 双击项目根目录的 **`启动.bat`**。
+2. 脚本会自己找 Node（系统 PATH 找不到就去豆包的运行时目录里翻），然后在 `http://localhost:25101` 起服务，8 秒后自动打开浏览器。
+3. 第一次打开先注册一个本地账号（用户名 + 密码，只存在这台电脑），之后登录即用。
+4. 那个黑窗口别关——关掉等于退出应用；**数据不会丢**，它存在浏览器里。
+
+### 方式 B：命令行
+
+```bash
+cd angie-app
+
+npm install                  # 首次安装依赖
+npm run dev -- --port 25101  # 开发模式，固定 25101 端口
+```
+
+其他脚本：
+
+```bash
+npm run build      # 产物输出到 dist/
+npm run typecheck  # TypeScript 类型检查
+npm run lint       # typecheck + eslint
+npm test           # 全量单测（vitest）
+npm run test:watch # 监听模式
+```
+
+### 部署到 GitHub Pages（可选）
+
+仓库里带了 `.github/workflows/deploy-pages.yml`，推送到 `main` 后自动构建并发布。注意两点：
+
+- Pages 是 https，属于"安全上下文"，系统通知可以用；但**数据仍然只存在每台设备各自的浏览器里**，换设备看到的是空的。
+- 换域名 / 换端口后，旧域名下的 localStorage 读不到，等于换了个新数据库——重要数据先导出备份。
+
+---
+
+## 四、使用方法
+
+### 每天怎么用（5 分钟闭环）
+
+1. 打开首页，看「今日待办 / 今日热量 / 今日打卡 / 本月结余」四个数。
+2. 进「待办」，把今天要做的事写进去，选截止日期和分类；要提醒的顺手点铃铛。
+3. 学习时进「陪伴学习」，选一个任务，开番茄钟；响一次，任务上的「番茄 x/y」就往前加一格。
+4. 吃饭进「饮食」，搜食物名（如"米饭"）按克数记，顶部会实时显示"还能吃多少 / 已超出多少"。
+5. 睡前在「身体」记一次体重，「习惯」勾一下，收工。
+
+### 待办的完整操作
+
+| 想做什么 | 怎么做 |
+|---|---|
+| 新建 | 右侧输入框写标题 → 选截止日期、分类 → 回车或点「添加」 |
+| 改标题/日期/分类 | 直接点那一行就地改 |
+| 完成 | 点左侧圆圈；完成的会进「已完成」页签 |
+| 设/改提醒 | 行内铃铛按钮（或点已有提醒的徽标）→ 选快捷项或自定义时间 → 选提前量与重复 → 「保存提醒」 |
+| 删提醒 | 提醒面板里「删除这条提醒」 |
+| 删待办 | 行尾垃圾桶，会二次确认 |
+
+### 提醒的日常流程
+
+1. 第一次保存提醒时，浏览器会问「是否允许通知」→ 点允许。
+2. 到点，Windows 右下角弹通知，标题带待办名。
+3. 点通知 → 应用跳到 `/todo?focus=<id>`，自动切到对应页签、滚到那条并高亮 2.6 秒。
+4. 顶部出现「「买菜」到点了」操作条：**完成**（标完成并清掉提醒）/ **稍后 10 分钟** / **知道了**。
+5. 想彻底不依赖浏览器：设置页 →「导出到系统日历（.ics）」→ 双击文件导入 Outlook 或手机日历。
+
+### 备份与恢复
+
+- 设置页「导出备份」→ 下载形如 `angie-backup-20261203-1900.json` 的文件，存网盘或 U 盘。
+- 「导入备份」→ 选文件 → 会先告诉你文件里有多少条数据 → 确认后**整体覆盖**当前数据（覆盖不可撤销）。
+- 换电脑、换浏览器、清缓存之前，先导出一份。
+
+### 数据存在哪
+
+| 键 | 内容 |
+|---|---|
+| `angie-app:users` | 本地账号表（密码以 `b64:` 前缀编码存放） |
+| `angie-app:session` | 当前登录的用户 id |
+| `angie-app:v1:<userId>` | 这个用户的全部业务数据（就是备份文件的内容） |
+| `angie-app:v1` | 旧版单用户存档，第一个注册的账号会自动继承 |
+
+---
+
+## 五、输入输出实例
+
+### 输入：一条待办 + 一条每天重复的提醒
+
+页面上填：
 
 ```
-src/
-├── index.tsx            # 入口（勿修改）
-├── app.tsx              # 路由配置（仅在 <Routes> 内增删 <Route>）
-├── index.css            # 全局样式 + 主题变量
-├── components/          # 基础 UI 组件（禁止存放业务组件）
-│   ├── layout.tsx       # 全局布局容器（含 <Outlet />）
-│   └── ui/              # shadcn/ui 内置组件（勿修改）
-├── pages/               # 页面模块（每个页面一个目录）
-│   ├── <PageName>/      # 页面目录示例
-│   │   ├── PageName.tsx        # 页面入口文件与目录同名
-│   │   └── components/         # 页面专属组件
-│   └── NotFoundPage/
-│       └── NotFoundPage.tsx
-├── hooks/               # 自定义 Hooks
-└── lib/                 # 工具函数（cn() 等）
+标题      买菜
+截止日期  2026-12-13
+分类      其他
+提醒      今天 20:00 · 提前 5 分钟 · 每天
+```
 
-public/                  # 静态资源（dev server 原样服务；构建后随 dist/output 同源部署）
+提交后落库的结构（`angie-app:v1:<userId>` 里的一段）：
+
+```json
+{
+  "id": "t_9f3c1a",
+  "title": "买菜",
+  "dueDate": "2026-12-13",
+  "category": "其他",
+  "done": false,
+  "createdAt": "2026-12-13T01:20:00.000Z",
+  "completedAt": null,
+  "reminders": [
+    {
+      "id": "r_5b7d20",
+      "triggerAt": 1797162900000,
+      "repeat": { "type": "daily" },
+      "offsetMinutes": 5,
+      "channel": "local",
+      "status": "scheduled",
+      "createdAt": 1797124800000,
+      "firedAt": null,
+      "snoozeUntil": null,
+      "missedAt": null
+    }
+  ]
+}
+```
+
+> `triggerAt` 是真正响铃的那一刻（UTC 毫秒，已经减掉 5 分钟提前量）；`offsetMinutes` 只用来回推"用户原定 20:00"。
+> 重复提醒响过一次后，`triggerAt` 推到下一次、`status` 回到 `scheduled`；不重复的停在 `fired`。
+> 点「稍后 10 分钟」→ `status: "snoozed"` 且 `snoozeUntil = 现在 + 600000`。
+
+### 其他模块的输入 → 输出
+
+| 你在界面上做的事 | 存下来的记录 |
+|---|---|
+| 饮食里搜「米饭」，记 200 克，午餐 | `{ "name": "米饭", "kcal": 232, "grams": 200, "slot": "午餐", "date": "2026-12-13", "source": "db" }`（116 大卡/100 克 × 2） |
+| 记账：支出 12 元，吃饭，"食堂" | `{ "type": "支出", "amount": 12, "category": "吃饭", "note": "食堂", "date": "2026-12-13" }` |
+| 身体：记体重 110.5 斤 | `{ "date": "2026-12-13", "weight": 110.5, "waist": null, "hip": null, "thigh": null, "arm": null }` |
+| 习惯打卡「早起」 | 该习惯的 `checkins` 里追加 `"2026-12-13"` |
+| 番茄钟完成一次 25 分钟 | `{ "taskId": "f_2a1e", "taskTitle": "复现论文实验", "minutes": 25, "completedAt": "2026-12-13T13:25:00.000Z" }` |
+
+### 输出 1：备份文件
+
+文件名 `angie-backup-20261213-0930.json`，结构：
+
+```json
+{
+  "version": 1,
+  "todos": [
+    {
+      "id": "t_9f3c1a",
+      "title": "买菜",
+      "dueDate": "2026-12-13",
+      "category": "其他",
+      "done": false,
+      "createdAt": "2026-12-13T01:20:00.000Z",
+      "completedAt": null,
+      "reminders": [
+        {
+          "id": "r_5b7d20",
+          "triggerAt": 1797162900000,
+          "repeat": { "type": "daily" },
+          "offsetMinutes": 5,
+          "channel": "local",
+          "status": "scheduled",
+          "createdAt": 1797124800000,
+          "firedAt": null,
+          "snoozeUntil": null,
+          "missedAt": null
+        }
+      ]
+    }
+  ],
+  "courses": [
+    { "id": "c_11a2", "weekday": 1, "period": 3, "name": "概率论", "location": "教学楼B302", "color": "pine" }
+  ],
+  "studyPlans": [
+    { "id": "s_77c0", "date": "2026-12-13", "content": "复现论文实验", "minutes": 120, "done": false, "createdAt": "2026-12-13T01:00:00.000Z" }
+  ],
+  "notes": [
+    { "id": "n_30fe", "content": "格式改一下", "category": "论文 idea", "createdAt": "2026-12-13T02:10:00.000Z", "updatedAt": null }
+  ],
+  "ledger": [
+    { "id": "l_9d21", "type": "支出", "amount": 12, "category": "吃饭", "note": "食堂", "date": "2026-12-13" }
+  ],
+  "meals": [
+    { "id": "m_4b83", "name": "米饭", "kcal": 232, "grams": 200, "slot": "午餐", "date": "2026-12-13", "source": "db" }
+  ],
+  "habits": [
+    { "id": "h_6c15", "name": "早起", "createdAt": "2026-12-01T00:00:00.000Z", "checkins": ["2026-12-11", "2026-12-12", "2026-12-13"] }
+  ],
+  "bodyRecords": [
+    { "id": "b_2e70", "date": "2026-12-13", "weight": 110.5, "waist": null, "hip": null, "thigh": null, "arm": null }
+  ],
+  "focusTasks": [
+    { "id": "f_2a1e", "title": "复现论文实验", "estimate": 3, "done": false, "createdAt": "2026-12-13T01:05:00.000Z", "completedAt": null }
+  ],
+  "pomodoroRecords": [
+    { "id": "p_5a92", "taskId": "f_2a1e", "taskTitle": "复现论文实验", "minutes": 25, "completedAt": "2026-12-13T13:25:00.000Z" }
+  ],
+  "settings": {
+    "todoCategories": ["作业", "竞赛", "雅思", "实习投递", "其他"],
+    "kcalTarget": { "min": 1200, "max": 1450 },
+    "targetWeight": 105,
+    "reminderMissAckAt": 1797240000000
+  }
+}
+```
+
+上面每个数组只留一条记录做示意，实际文件里是你全部的数据。
+
+导入时只校验 `version` 和每个数组首条记录的必填字段；缺 `reminders` 字段的老文件会被自动补成空数组，不会崩。
+
+### 输出 2：导出的日历文件（`.ics`）
+
+```
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Angie App//Todo Reminder//CN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:我的工作与生活 · 待办提醒
+BEGIN:VEVENT
+UID:r_5b7d20@angie-app
+DTSTAMP:20261213T013000Z
+DTSTART:20261213T115500Z
+DURATION:PT1M
+SUMMARY:买菜
+DESCRIPTION:来自「我的工作与生活」的待办提醒 · 其他
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:买菜
+TRIGGER:-PT0M
+END:VALARM
+RRULE:FREQ=DAILY
+END:VEVENT
+END:VCALENDAR
+```
+
+- 时间是 UTC（本地 20:00 减 5 分钟 = 19:55 → `T115500Z`），日历会按你设备的时区显示。
+- 只导出"未来、未完成"的提醒。
+- UID 用提醒 id，同一条提醒重复导入多数日历会更新而不是翻倍。
+
+### 输出 3：系统通知与页面提示
+
+```
+┌────────────────────────────────────────┐
+│ 该去做「买菜」了                        │
+│ 买菜 · 点一下打开这条待办                │
+└────────────────────────────────────────┘
+```
+
+- 通知没弹出去（权限被拒 / 环境不支持）时，页面内降级为 `到点了：买菜` 的 toast。
+- 错过汇总卡片：`你有 3 条错过的提醒 / 到点的时候页面没开着，所以没有响。错过的不补响，攒在这里一次性告诉你。`
+
+### 输出 4：测试与检查
+
+```
+$ npm test
+ Test Files  29 passed (29)
+      Tests  279 passed (279)
+
+$ npm run lint
+[typecheck] tsc -p tsconfig.app.json        # 0 error
+[lint:eslint] eslint src                    # 0 error
 ```
 
 ---
 
-## 模板初始状态
+## 六、目录结构
 
-- `app.tsx` 首页路由指向 `pages/HomePage`（占位欢迎页）
-- 开发时将 `HomePage` 替换为业务首页，或在 `pages/` 下创建新页面并调整 `index` 路由
-- `layout.tsx` 为空壳容器（仅 `<Outlet />`），需根据需求实现导航和布局
-
----
-
-## 禁止修改的文件
-
-| 文件 | 原因 |
-|------|------|
-| `src/index.tsx` | Provider 层级 + 样式引入，由模板管理 |
-| `src/components/ui/*` | shadcn/ui 内置组件，版本锁定 |
-
----
-
-## 文件放置规则
-
-| 内容类型 | 放置位置 |
-|---------|---------|
-| 新页面 | `src/pages/<PageName>/PageName.tsx` |
-| 页面专属组件 | `src/pages/<PageName>/components/` |
-| 自定义 Hooks | `src/hooks/` |
-| 工具函数 | `src/lib/` |
-| 静态数据文件 | `public/data/` |
-| 静态图片 | `public/images/` |
-
----
-
-## 导入路径
-
-```typescript
-// @/ 别名 → src/
-import { cn } from "@/lib/utils";
-import { useIsMobile } from "@/hooks/use-mobile";
-
-// public/ 下的静态资源通过 URL 引用（dev 与线上同源）
-// <img src="/images/hero.png" />  fetch("/data/config.json")
+```
+angie-app/
+├── 启动.bat                     # 双击即用的本地启动脚本（固定 25101 端口）
+├── index.html
+├── src/
+│   ├── app.tsx                  # 路由：登录/注册 + 九个子页面
+│   ├── pages/                   # 每个页面一个目录，页面专属组件放 components/
+│   │   ├── TodoPage/            #   待办（含 ReminderEditor 提醒面板）
+│   │   ├── FocusPage/           #   陪伴学习 / 番茄钟
+│   │   ├── SchedulePage/        #   课程与计划
+│   │   ├── NotesPage/  LedgerPage/  DietPage/  HabitsPage/  BodyPage/
+│   │   ├── HomePage/  SettingsPage/  Auth/  NotFoundPage/
+│   ├── components/              # 基础与全局组件（SideNav、Layout、ReminderCenter、图表）
+│   ├── store/                   # 数据层：storage(读写/备份)、mutations(纯函数增删改)、selectors
+│   ├── lib/                     # 纯逻辑：reminders(重复规则/状态机)、ics(导出日历)、
+│   │                            #        notify(通知封装)、food-db(207 条食物)、date、categories
+│   ├── auth/                    # 本地账号（注册/登录/会话）
+│   └── test/                    # 测试基座（renderPage / seedData / signInAs）
+└── public/                      # 静态资源
 ```
 
+开发约定（沿用模板规则）：
+
+- `src/index.tsx` 与 `src/components/ui/*` 由模板维护，业务代码不修改。
+- 业务逻辑尽量写成 `src/lib/` 或 `src/store/mutations.ts` 里的**纯函数**，页面只负责渲染和调用，方便单测。
+- 改动后至少跑 `npm run lint` 与 `npm test`。
+
 ---
 
-## 路由配置
+## 七、已知限制与安全提醒
 
-- 新增页面需在 `src/app.tsx` 的 `<Routes>` 内注册 `<Route>`
-- `BrowserRouter` 已在 `index.tsx` 中配置，`app.tsx` 中**禁止**再包裹 Router
-
----
-
-## 主题变量
-
-主题色定义在 `src/index.css`，通过 `:root` CSS 变量 + `@theme inline` 注册到 Tailwind。
-
-| 用途 | Tailwind 类 | CSS 变量 |
-|------|------------|----------|
-| 页面背景 | `bg-background` | `--background` |
-| 主文本 | `text-foreground` | `--foreground` |
-| 卡片背景 | `bg-card` | `--card` |
-| 次要文本 | `text-muted-foreground` | `--muted-foreground` |
-| 主色 | `bg-primary` / `text-primary` | `--primary` |
-| 强调色 | `bg-accent` | `--accent` |
-| 边框 | `border-border` | `--border` |
-| 危险色 | `text-destructive` | `--destructive` |
-| 图表色 | `bg-chart-1` ~ `bg-chart-5` | `--chart-1` ~ `--chart-5` |
-
-HSL 格式使用**空格分隔**：`--primary: hsl(150 60% 40%);`
+- **纯前端，没有真正的安全边界**：本地账号是为了区分多个人的数据，密码只是简单编码存放，不是加密；能打开这台电脑的人就能看到 localStorage。别在这里存密码、证件号一类的敏感信息。
+- **数据与浏览器绑定**：清缓存、换浏览器、换域名都会"丢数据"，唯一的安全网是 JSON 备份。
+- **提醒依赖页面活着**：浏览器完全退出后不会响（详见第二节的能力边界表）。
+- **饮食数据是常见食物估算值**：食物库按每 100 克给一个参考值，不同做法差别很大，只适合看趋势，不构成营养或医疗建议。
+- **只做了 Windows 桌面适配**：手机浏览器能打开但没有专门布局；系统通知在手机上也不可用。
