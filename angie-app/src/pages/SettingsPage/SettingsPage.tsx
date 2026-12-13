@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRing, Download, LogOut, Upload } from 'lucide-react';
+import { BellRing, CalendarPlus, Download, LogOut, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
@@ -7,6 +7,7 @@ import { useAppData } from '@/store/app-data-context';
 import { downloadBackup, parseImport } from '@/store/storage';
 import { askNotifyPermission, notifyState } from '@/lib/notify';
 import type { NotifyState } from '@/lib/notify';
+import { buildIcs } from '@/lib/ics';
 import PageHeader from '@/components/common/PageHeader';
 import SectionCard from '@/components/common/SectionCard';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
@@ -33,6 +34,23 @@ export default function SettingsPage() {
   const handleExport = () => {
     const name = downloadBackup(data);
     toast.success(`已导出 ${name}`);
+  };
+
+  /** 导出 .ics：交给系统日历，浏览器关掉也能响 */
+  const handleExportIcs = () => {
+    const { text, count } = buildIcs(data.todos);
+    if (count === 0) {
+      toast.message('还没有未来的提醒可以导出，先去待办里设一个');
+      return;
+    }
+    const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '待办提醒.ics';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    toast.success(`已导出 ${count} 条提醒，双击文件导入系统日历就行`);
   };
 
   const handleFile = async (file: File | undefined) => {
@@ -200,6 +218,24 @@ export default function SettingsPage() {
           <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
             浏览器完全关掉的时候不会响（网页没有后台唤醒的能力）。下次打开会汇总「你有 N 条错过的提醒」，不会静默丢掉。
           </p>
+
+          <div className="mt-3 rounded-md bg-secondary/60 p-2.5">
+            <p className="text-[12px] font-medium text-foreground">想让电脑关了浏览器也提醒？</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              导出一份日历文件，双击导入 Windows「日历」（或手机日历、Outlook），到点由系统在右下角弹提醒，
+              浏览器开不开都无所谓。改过提醒时间就重新导一次，旧的不受影响。
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2 h-8 gap-1.5"
+              onClick={handleExportIcs}
+            >
+              <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.7} />
+              导出到系统日历（.ics）
+            </Button>
+          </div>
         </SectionCard>
       </div>
 
