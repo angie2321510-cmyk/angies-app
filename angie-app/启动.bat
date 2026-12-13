@@ -1,20 +1,20 @@
 @echo off
-chcp 936 >nul
-title ÎÒµÄ¹¤×÷ÓëÉú»î - ±¾µØ·þÎñ
+chcp 65001 >nul
+title æˆ‘çš„å·¥ä½œä¸Žç”Ÿæ´» - æœ¬åœ°æœåŠ¡
 cd /d "%~dp0"
 color 0F
 
 set "NODE_DIR="
 set "FALLBACK=%LOCALAPPDATA%\Doubao\User Data\sandbox_runtime\bases\c98c5042338ed152c6f10ecd8591889f\node"
 
-rem ©¤©¤ 1. ÏµÍ³ PATH ÀïÓÐ node ¾ÍÖ±½ÓÓÃ
+rem â”€â”€ 1. ç³»ç»Ÿ PATH é‡Œæœ‰ node å°±ç›´æŽ¥ç”¨
 where node >nul 2>nul
 if %errorlevel%==0 goto haveNode
 
-rem ©¤©¤ 2. ÓÃÒÑÖªµÄ¶¹°üÔËÐÐÊ±Ä¿Â¼
+rem â”€â”€ 2. ç”¨å·²çŸ¥çš„è±†åŒ…è¿è¡Œæ—¶ç›®å½•
 if exist "%FALLBACK%\node.exe" set "NODE_DIR=%FALLBACK%"
 
-rem ©¤©¤ 3. Ä¿Â¼Ãû±äÁË¾ÍÔÚ bases ÏÂ·­Ò»¸ö
+rem â”€â”€ 3. ç›®å½•åå˜äº†å°±åœ¨ bases ä¸‹ç¿»ä¸€ä¸ª
 if not defined NODE_DIR (
   for /d %%d in ("%LOCALAPPDATA%\Doubao\User Data\sandbox_runtime\bases\*") do (
     if exist "%%d\node\node.exe" set "NODE_DIR=%%d\node"
@@ -25,33 +25,33 @@ if not defined NODE_DIR goto noNode
 set "PATH=%NODE_DIR%;%PATH%"
 
 :haveNode
-rem ©¤©¤ ·þÎñÒÑ¾­ÔÚÅÜ£ºÖ±½Ó¿ªä¯ÀÀÆ÷£¬²»ÔÙÆô¶¯µÚ¶þ¸ö
+rem â”€â”€ æœåŠ¡å·²ç»åœ¨è·‘ï¼šç›´æŽ¥å¼€æµè§ˆå™¨ï¼Œä¸å†å¯åŠ¨ç¬¬äºŒä¸ª
 powershell -NoProfile -Command "try { $r = Invoke-WebRequest -Uri 'http://localhost:25101/' -UseBasicParsing -TimeoutSec 3; exit 0 } catch { exit 1 }"
 if %errorlevel%==0 (
-  echo ·þÎñÒÑ¾­ÔÚÔËÐÐ£¬Õâ¾Í¸øÄã´ò¿ªä¯ÀÀÆ÷¡­¡­
+  echo æœåŠ¡å·²ç»åœ¨è¿è¡Œï¼Œè¿™å°±ç»™ä½ æ‰“å¼€æµè§ˆå™¨â€¦â€¦
   start "" "http://localhost:25101"
   ping -n 4 127.0.0.1 >nul
   exit /b 0
 )
 
 echo.
-echo   ÕýÔÚÆô¶¯¡¸ÎÒµÄ¹¤×÷ÓëÉú»î¡¹¡­¡­
-echo   ¼¸Ãëºó»á×Ô¶¯´ò¿ªä¯ÀÀÆ÷£¬µØÖ·ÊÇ http://localhost:25101
+echo   æ­£åœ¨å¯åŠ¨ã€Œæˆ‘çš„å·¥ä½œä¸Žç”Ÿæ´»ã€â€¦â€¦
+echo   å‡ ç§’åŽä¼šè‡ªåŠ¨æ‰“å¼€æµè§ˆå™¨ï¼Œåœ°å€æ˜¯ http://localhost:25101
 echo.
-echo   Õâ¸öºÚ´°¿Ú±ð¹Ø£¬¹ØµôµÈÓÚÍË³öÓ¦ÓÃ£¨Êý¾Ý´æÔÚä¯ÀÀÆ÷Àï£¬²»»á¶ª£©¡£
+echo   è¿™ä¸ªé»‘çª—å£åˆ«å…³ï¼Œå…³æŽ‰ç­‰äºŽé€€å‡ºåº”ç”¨ï¼ˆæ•°æ®å­˜åœ¨æµè§ˆå™¨é‡Œï¼Œä¸ä¼šä¸¢ï¼‰ã€‚
 echo.
 start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 8; Start-Process 'http://localhost:25101'"
 call npm run dev -- --port 25101
 echo.
-echo ·þÎñÒÑ¾­Í£Ö¹¡£°´ÈÎÒâ¼ü¹Ø±Õ´°¿Ú¡£
+echo æœåŠ¡å·²ç»åœæ­¢ã€‚æŒ‰ä»»æ„é”®å…³é—­çª—å£ã€‚
 pause >nul
 exit /b 0
 
 :noNode
 echo.
-echo   ÕÒ²»µ½ Node ÔËÐÐÊ±£¬Æô¶¯²»ÁË¡£
-echo   ÕâÌ¨µçÄÔÉÏÃ»×° Node.js£¬Ò²²»ÔÚ¶¹°üµÄÔËÐÐÊ±Ä¿Â¼Àï¡£
-echo   ×°Ò»¸ö Node.js£¨LTS °æ£©ÔÙË«»÷±¾ÎÄ¼þ¾ÍÐÐ¡£
+echo   æ‰¾ä¸åˆ° Node è¿è¡Œæ—¶ï¼Œå¯åŠ¨ä¸äº†ã€‚
+echo   è¿™å°ç”µè„‘ä¸Šæ²¡è£… Node.jsï¼Œä¹Ÿä¸åœ¨è±†åŒ…çš„è¿è¡Œæ—¶ç›®å½•é‡Œã€‚
+echo   è£…ä¸€ä¸ª Node.jsï¼ˆLTS ç‰ˆï¼‰å†åŒå‡»æœ¬æ–‡ä»¶å°±è¡Œã€‚
 echo.
 pause
 exit /b 1
