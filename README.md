@@ -60,3 +60,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + shadcn/ui + react-router 7，�
 | [PRD.md](./PRD.md) | 需求与页面设计 |
 | [DEV-PLAN.md](./DEV-PLAN.md) | 开发计划与取舍记录 |
 | [部署到GitHub步骤.md](./部署到GitHub步骤.md) | 推到 GitHub Pages 的手动步骤 |
+
+## 许可证
+
+[MIT](./LICENSE) © 2026 Angie
